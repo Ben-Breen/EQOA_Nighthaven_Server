@@ -139,6 +139,8 @@ Each experiment is intentionally narrow. Perform it with a client and environmen
 
 ### E09 — World entry and initial entity
 
+**NIGHTHAVEN DECISION — November 14 research order.** After E08's standard creation, persistence and refreshed-list sub-results are verified, perform the separate [race/class compatibility research](roadmap.md#pre-world-raceclass-compatibility-research) before the first world-loading attempt. E08's standard acceptance criteria remain intact. Do not trigger world loading merely to finish its selection sub-result before that research pass. An unlocked creation menu does not establish world compatibility.
+
 - **Objective:** Establish transitions and minimum data needed from character selection to one visible player entity.
 - **Prerequisite:** E08 selection succeeds and selected test character is known.
 - **Setup:** Capture from before selection through stable in-zone idle state; compare client status indicators/screens.

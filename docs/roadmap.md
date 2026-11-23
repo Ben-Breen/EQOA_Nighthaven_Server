@@ -4,7 +4,13 @@ This roadmap is ordered to reduce uncertainty before committing to broad game im
 
 ## Current checkpoint
 
-[Pass #5 — Client/Protocol Evidence Acquisition](pass5-status.md) has begun. The static artifact inventory is registered; E00 is partial and E01–E11 are not run. Architecture Gate #2 remains PASS, Evidence Acquisition Gate OPEN, and Protocol Implementation Gate CLOSED. MOTD markup remains deferred.
+[Pass #5 — Client/Protocol Evidence Acquisition](pass5-status.md) is active. W07 verified world entry, Ellessar's avatar and HP/Power display, and client-reported movement in the isolated Frontiers profile. W08 captured in-game logout and return to Server Selection. Same-client reselection is deferred. Fresh login and saved-state recovery remain open. Architecture Gate #2 remains PASS, Evidence Acquisition Gate OPEN, and Protocol Implementation Gate CLOSED.
+
+## Testing-service preparation after world entry
+
+Use the [multi-world assessment](multi-world-architecture.md) for the current naming policy. Test the preferred ASCII display name **Grease-Monkey** and retain **Grease Monkey** as an explicit configuration fallback. The earlier [post-W02 plan](evidence/experiments/post-w02-test-service-plan.md) records the separate plain-text news check. Preserve the working world-entry behavior while checking news and the selectable label independently of multi-entry routing.
+
+Before opening the testing world, prepare and approve a backed-up, narrowly scoped reset of `nighthaven_test`. Preserve current lab state until then. Production uses a separate MySQL database, with the final schema name and deployment work deferred. The full client-driven account and character-creation baseline remains part of release qualification.
 
 ## 0. Evidence baseline
 
@@ -22,9 +28,11 @@ This roadmap is ordered to reduce uncertainty before committing to broad game im
 
 ## 2. Stable server skeleton
 
-- Single modern .NET process with explicit Transport, Protocol, Application, Domain, Persistence, Configuration, and Observability boundaries.
-- Typed config, secret injection, minimal bind/exposed ports, startup validation, cancellation-based shutdown, health/readiness and metrics.
-- Selected relational database adapter and migrations; backup/restore smoke procedure; repository contract tests when appropriate. Select one backend before persistence implementation; do not build dual adapters for theoretical portability.
+- The offline, typed YAML configuration and validation CLI is implemented. See the [CLI quickstart](../README.md#world-configuration) and [multi-world implementation phases](multi-world-architecture.md#incremental-qualification). Wire implementation remains subject to the protocol evidence gate.
+- The development runner exercises independent host lifecycles with exclusive loopback UDP reservations, loopback HTTP probes and world-scoped logs. The opt-in MySQL probe and loopback directory exercise per-world readiness, failure recovery, and registered endpoint lookup on isolated development targets. [Development quickstart](../README.md#qualify-mysql-readiness-and-world-registration)
+- Build one modern .NET world-server executable with explicit Transport, Protocol, Application, Domain, Persistence, Configuration, and Observability boundaries. Qualify one instance, then two independent instances with isolated data and validated world selection.
+- Implement one MySQL adapter behind the persistence boundary, separate database credentials and migrations, and backup/restore smoke checks.
+- Track **NH-FEATURE-001 — Controlled Feature Promotion** as a release requirement. Each production flag activation needs independent approval, verified dependencies, explicit validated configuration and a tested rollback.
 
 ## 3. Session reliability and operations
 
@@ -35,21 +43,51 @@ This roadmap is ordered to reduce uncertainty before committing to broad game im
 
 ## 4. First playable vertical slice
 
-- Operator-prioritized first playable path (2026-10-25, reiterated 2026-10-31): account login, server selection where established by client evidence, client-driven character creation from an empty character list, refreshed list and selection, then world-server entry. Capture and validate the exchanges and actual ordering for each transition before implementing that path. A pre-provisioned character does not satisfy the standard creation baseline. Continue with a single zone, entity visibility/movement, save/load and disconnect; client reconnect remains conditional on supporting evidence.
+- Operator-prioritized first playable path (2026-10-25, reiterated 2026-10-31; experiment order updated 2026-11-14): account login, server selection where established by client evidence, client-driven standard character creation from an empty list, persistence and refreshed-list verification; then the separate race/class compatibility experiment below, before selecting a character for world loading. Capture and validate the exchanges and actual ordering for each transition before implementing that path. A pre-provisioned character does not satisfy the standard creation baseline. Continue with character selection, one test zone, entity visibility/movement, save/load and disconnect; client reconnect remains conditional on supporting evidence.
 - Keep combat, items, NPC scripts and content out until each vertical behavior has capture-backed messages and explicit domain rules.
 
-## Deferred ruleset compatibility research
+## Pre-world race/class compatibility research
 
-After the standard creation and world-entry path is proven, a separate future experiment may test candidate nonstandard race/class combinations such as Gnome Monk, Troll Bard or Ogre Bard. A pre-provisioned character may test whether the client can load/display/select a combination, but cannot establish that its creation flow permits or transmits it; that question requires a separate client-driven creation experiment. Such experiments do not count as standard character-creation coverage. Possible Classic, Regular and Chaos variants are future research/planning tracks only here. This roadmap does not define their rules, promise support, or add ruleset architecture to the current slice.
+**NIGHTHAVEN DECISION — operator priority, November 14.** Once standard client-driven creation, persistence and refreshed listing work, the separately scoped compatibility experiment investigates enabling all race/class combinations for the target client's playable race/class catalogs, before any first world-loading attempt. This changes research order, not the standard baseline's acceptance criteria or the supported gameplay rules.
+
+The operator subsequently added a character-deletion test after successful creation: verify confirmation, owned-character removal, refreshed listing and persistence across fresh login before advancing to nonstandard combinations and world loading. Supporting all normal client-legal pairs in the creation lab is part of the standard baseline, not the nonstandard-unlock experiment.
+
+Separate client choice restrictions, serialized creation input, server validation, persistence and refreshed-list rendering. Preserve the known-good standard configuration and use disposable candidates with rollback. Begin with a controlled unusual pairing such as Gnome Monk, Troll Bard or Ogre Bard; track the remaining pairings in a compatibility matrix. An unlocked menu or one accepted pairing does not establish that all combinations work. Record untested combinations as UNKNOWN. Before world entry, report what the bounded pass established and what remains unresolved; it need not become an exhaustive gameplay/balance project.
+
+**NIGHTHAVEN DECISION — operator clarification, November 14.** First obtain one good Gnome Monk result: verified menu unlock, client-driven submission, durable save, refreshed display and fresh-login reload. Then prepare a separate global unlock candidate covering all combinations within the existing playable race/class ID catalogs. Include the distinct Human origin checks identified in the pinned reference, rather than assuming a race-table mask change covers them. Keep invalid-ID bounds and independently reviewed expansion handling explicit. Server validation must opt into the same experimental scope; the known-good standard profile remains intact. Global menu availability does not certify every combination's creation, model, starting location, abilities or world compatibility. This does not select Classic/Regular/Chaos rules.
+
+A pre-provisioned character may diagnose loading/display/selection separately, but cannot establish that client-driven creation permits or transmits the combination. World model, animation, ability and gameplay compatibility remain unverified until later tests. Possible Classic, Regular and Chaos variants remain future research/planning tracks; this experiment neither assigns their rules nor adds ruleset architecture.
+
+**Operator research lead, November 14:** unusual race/class pairings may later need independently authored special NPCs or changes to trainers, starting quests, faction access or class-service availability. Establish the actual incompatibility through world tests before deciding that a special NPC is required. No NPC/content implementation, historical dialogue import or new ruleset architecture is included in the current creation experiment.
+
+**Operator priority, November 22.** After W11's walking test, check unconventional starting cities, safe ground placement and faction reactions on existing nonstandard characters. Use the results to decide whether a shared YAML starting-location rule or a character-specific persisted assignment is needed. [Experiment plan](evidence/experiments/E09-unconventional-starting-locations.md)
+
+**NIGHTHAVEN DECISION — November 15 sequencing clarification:** after S12R05 demonstrated Gnome Monk selection/transmission without saving, the next step is Gnome/all 15 classes with matching write-enabled validation, save, refreshed-list and fresh-login checks. Other races retain their standard restrictions. A later global candidate must address the separate Human origin path. There is no arbitrary three-race gate: choose distinct code paths and report actual coverage, without equating a menu unlock or a few examples with universal save/world compatibility.
+
+**NIGHTHAVEN DECISION — November 15 follow-up:** after the successful S14 Ogre Bard save/list and ten-mask readback, test the separate Human East/West restrictions next with [S15](evidence/experiments/E05-S15-human-east-west.md), then proceed to world entry and compatibility. This is the operator's research order; it does not require an exhaustive combination sweep or select gameplay rules.
 
 ## 5. Incremental gameplay domains
 
-- Add NPC spawn/interaction and deterministic script boundary.
+- **NIGHTHAVEN DECISION — operator requirement, November 14:** once world loading works, prioritize tracking character experience, character levels and class mastery points. Establish client-visible updates and durable save/reload behavior. Mastery-point semantics, experience units/thresholds, field formats and any relationship between these systems remain UNKNOWN pending evidence; do not add speculative schema or progression rules now.
+- Also establish persistent carried Tunar and banked currency balances. **Operator clarification, November 15:** new characters start with both balances zero; subsequent loads use stored balances rather than resetting them. Determine remaining bank ownership/scope, units, limits and client update/transfer messages from evidence. Deposits and withdrawals must preserve the total through atomic updates and duplicate-safe retry handling, with client display and save/reload verification. This records currency requirements without implementing banking or choosing speculative fields now.
+- **NIGHTHAVEN DECISION — NPC placement priority.** In starting settlements, prioritize quest NPCs, bankers, coachmen, merchants and Spirit Masters wherever those roles are present. Use Eterin Nitegazer as the proposed Tethelin placement pilot. Verify the model and placement before treating that entry as established.
+- Add NPC placements in bulk and qualify them by area on Grease-Monkey. Validate stable IDs, model references, coordinates, facing and placement provenance before activation. Keep unresolved rows available for review. For each area, check expected NPCs in the client, ground placement and visibility after leaving and returning. Track placement and visibility separately from quests, banking, travel, merchant services and Spirit Master behavior.
+- The current Tethelin entry room is scoped to the Quest Guide. Stage the banker, coachman, merchant and Spirit Master for appropriate locations outside that room, with placement evidence per row. [W10 placement correction](evidence/interpretations/e09-w10-news-and-bulk-rendering-20261121.md#placement-correction)
+- Add NPC interactions and a deterministic script boundary after visibility. Track mob camps, movement and respawn separately from the settlement NPC placement work.
 - Add inventory/equipment/merchant transactions; then loot and death/respawn.
 - Add combat/abilities with server-authoritative domain tests; then chat, groups, quests and administrative tooling.
+- Track [NH-GAME-MENTOR-001 — Mentorship, Mentee Progression, Cooperative Quests, and Fellowship Rewards](feature-requests/NH-GAME-MENTOR-001.md) as a planned gameplay subsystem. Start with registration and partnerships once the server, identity, configuration, and persistence foundations exist. The Fellowship Steward, cooperative quests, reward delivery, and equipment effects follow as their dependencies are verified.
 - Maintain per-feature protocol coverage and migration/data provenance.
 
 ## Observability & Operations
+
+### Verified Game Master authority and duty mode
+
+[NH-SEC-GM-001 — Verified Game Master Authority, Duty Mode, and Secure Command Framework](feature-requests/NH-SEC-GM-001.md) is a foundational feature request for all configured worlds. Implement and verify account-level staff authorization, world-scoped capabilities, explicit duty mode, and auditable moderation before unrestricted public Alpha moderation. The first phase assesses the existing server architecture and documents open questions about command transport and staff presentation in the original EQOA client.
+
+### GM conduct, off-duty mentorship, and reward integrity
+
+[NH-COMMUNITY-001 — GM Conduct, Off-Duty Mentorship, and Reward Integrity](feature-requests/NH-COMMUNITY-001.md) tracks the conduct expected of verified GMs, equal mentorship eligibility and reward rules for off-duty staff, and safeguards that prevent privileged actions from satisfying personal mentorship objectives. Apply the relevant reward restrictions immediately when GM duty begins.
 
 ### Deferred: read-only server/service health dashboard
 

@@ -33,3 +33,36 @@ For this test only, string comparison is binary/case-sensitive and storage lengt
 This establishes minimal relational relationships for independent storage tests. It does not resolve the post-update black screen or make TCP/9735 speak an account protocol. Architecture/evidence gates are unchanged, and no database has been modified by authoring these files. Actual acceptance requires the identity query, successful DDL, table definitions and empty-row verification from the intended server.
 
 Syntax/behavior reference: [CREATE DATABASE](https://dev.mysql.com/doc/refman/8.4/en/create-database.html), [CREATE TABLE](https://dev.mysql.com/doc/refman/8.4/en/create-table.html). Review the target version before running; no claim of tested MariaDB compatibility is made.
+
+## Captured creation-input extension — November 14
+
+After S04 reached the creation UI and captured a Gnome Necromancer submission,
+`extend_lab_character_creation.sql` was prepared for the existing test table. It
+adds 19 nullable columns: nine client input fields, seven creation-point
+allocations, a protocol-profile label, the creation-payload SHA-256 and decoded
+input JSON. A unique account/digest index supports duplicate-safe storage. Name
+and account ownership already exist; the domain race/class keys remain separate
+from numeric client IDs. No rows or character defaults are supplied.
+
+Review/test the script in Workbench, then execute it once as a schema owner on
+the intended `nighthaven_test` connection with stop-on-errors enabled. The final
+queries show the columns and the two-column unique index. This ALTER has not
+been executed by Codex. It needs schema-owner privileges; the existing lab
+account's SELECT/INSERT grants can remain scoped to the same table. Applying it
+alone does not add character-saving behavior to the capture-only runner.
+
+## Scoped deletion experiment — November 14
+
+`enable_lab_character_deletion.sql` grants DELETE only on the disposable
+`nighthaven_test.characters` table to the existing loopback lab user. The
+operator executed it using their schema-owner connection for S08; read-only
+privilege checks verified it afterward. It does not delete rows or grant
+schema administration. An optional owner-issued REVOKE is included as a
+comment; the runtime does not grant or revoke its own privileges.
+
+The separate private S08 harness performed one client-selected physical
+deletion with owner/id/digest/revision guards, a restricted before-image and
+independent readback protecting the other two characters. See the
+[result](../../../docs/evidence/interpretations/e05-s08-character-deletion-20261114.md).
+This is a disposable lab deletion choice, not the production schema or
+retention/recovery policy. No deletion handler or raw evidence is added here.

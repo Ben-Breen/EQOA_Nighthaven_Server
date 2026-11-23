@@ -29,6 +29,16 @@ Unknowns here are intentionally unresolved. Do not fill them from intuition or b
 5. Validate field hypotheses with controlled client experiments. Change one behavior at a time and preserve successful/failing fixtures.
 6. Promote a source-derived implementation fact to CONFIRMED — reference only when direct repository evidence supports it. Promote a client/protocol claim to CONFIRMED — client/protocol only when the capture/experiment criteria in [protocol-evidence-plan.md](protocol-evidence-plan.md) are met; retain UNKNOWN when evidence conflicts.
 
+## Post-world progression evidence
+
+**NIGHTHAVEN DECISION — operator requirement, November 14:** track character experience, levels and class mastery points once world loading works. These research questions remain **UNKNOWN**:
+
+- Which messages/fields carry each value, with what widths, units, ranges and update triggers? Is experience represented as a total, progress within a level, or another form?
+- How are mastery points earned, represented and spent, and what relationship, if any, do they have to character experience/levels? Do not assume shared counters or thresholds.
+- Which values must persist, and what client-visible/save/reload evidence verifies correct recovery across logout and restart?
+
+**NIGHTHAVEN DECISION — related currency requirement:** persist carried Tunar and banked currency balances. Bank ownership (character/account/other scope), wire fields, units and numeric limits remain **UNKNOWN**. Which messages update balances or transfer currency? What observed success/failure and retry behavior must a transaction preserve? Verify conservation across wallet/bank transfers, no duplicate application, and agreement between client display and durable readback before claiming banking works.
+
 ## Operational questions
 
 - What deployment environment and DNS/HTTP bootstrap are required for a physical PS2 client on the intended network?

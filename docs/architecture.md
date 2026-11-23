@@ -26,9 +26,11 @@ Use these labels throughout the architecture and protocol work:
 
 ### Deployment and runtime shape
 
-**NIGHTHAVEN DECISION:** begin with one modular server process. It hosts any client-required account and game endpoints in separate transport adapters while sharing application/domain services. This preserves one deployable unit without coupling their wire protocols. Split processes only if measured operational, security, or scaling needs justify it.
+**NIGHTHAVEN DECISION:** build one modular world-server executable in one repository. Qualify the first playable slice on one world instance, then run Nighthaven and Grease-Monkey as independent instances of that executable. Login and world directory may be shared once the client selection and authenticated handoff are verified. Each world owns its listeners, session state, rules, persistence and lifecycle. See the [multi-world assessment](multi-world-architecture.md).
 
-The server requires a relational persistence service; the initial backend is provisional and will be selected before persistence implementation. Development may use a reproducible local container for the selected backend. Client DNS redirection or patch/MOTD hosting is outside the server core and is included only if original-client testing proves it necessary. Emulators are test clients and never server dependencies.
+The server requires a relational persistence service. The November 16 operator direction selects MySQL for the intended Alpha/Beta/Live deployment target, with a dedicated database separate from the lab schema; final schema naming and production implementation remain deferred. Development may use a reproducible local container for the selected backend. Client DNS redirection or patch/MOTD hosting is outside the server core and is included only if original-client testing proves it necessary. Emulators are test clients and never server dependencies.
+
+The following view shows module flow for a single-world deployment with colocated adapters.
 
 ```mermaid
 flowchart LR
@@ -159,7 +161,7 @@ Do not use one global “endianness” assumption. Do not infer encryption, comp
 
 ## 8. Configuration and operational policy
 
-Use typed configuration loaded in a deterministic order: checked-in non-secret defaults, deployment config, environment overrides, and a dedicated secret provider. Validate all values before opening listeners. Log the effective non-secret configuration/profile at startup.
+Resolve typed YAML deterministically from built-in defaults, shared defaults, one reusable profile and one world file, followed by allowlisted environment and command-line overrides. Inject secrets through the dedicated provider. Validate all values before opening listeners and redact effective-configuration output. World identity, production policy and database selection are protected fields. See the [configuration contract](multi-world-architecture.md#configuration-contract-proposed-for-phase-2).
 
 Proposed settings (names are illustrative and should be standardized before implementation):
 
@@ -197,16 +199,16 @@ Application/domain code uses narrowly scoped interfaces such as `IAccountReposit
 
 The first schema should be designed from Nighthaven domain and verified needs, not copied from `eqoabase_schema.sql`. Store independently authored compatible definitions with provenance. Exclude historical seed data, client assets, dialogue, maps and bulk copyrighted content.
 
-### MySQL/MariaDB vs PostgreSQL — backend selection is provisional
+### MySQL/MariaDB vs PostgreSQL — earlier evaluation and current MySQL target
 
 | Criterion | MySQL/MariaDB | PostgreSQL |
 |---|---|---|
 | Evidence | **CONFIRMED — reference:** the public reference provides MySQL/MariaDB schema, stored-procedure, and data-access evidence. The project/operator also has greater familiarity with this backend. | No demonstrated Nighthaven requirement currently depends on PostgreSQL-specific capabilities. |
-| Schema coupling | Reference persistence is MySQL-specific, but Nighthaven will design its own schema rather than copy it. Familiarity and migration knowledge are concrete benefits. | PostgreSQL remains a candidate; no unique engineering benefit has yet been demonstrated for this project. |
-| Modernization rationale | Modernization is not a goal by itself; use MariaDB if it is the best fit after the backend review. | Select only if a concrete, documented engineering benefit outweighs the operator's MySQL/MariaDB familiarity and migration cost. |
+| Schema coupling | Reference persistence is MySQL-specific, but Nighthaven will design its own schema rather than copy it. Familiarity and migration knowledge are concrete benefits. | Earlier candidate; no unique engineering benefit was demonstrated. The subsequent operator direction selects MySQL as the deployment target. |
+| Modernization rationale | Modernization is not a goal by itself; the operator now targets MySQL. MariaDB compatibility is not assumed. | Select only if a concrete, documented engineering benefit outweighs the operator's MySQL/MariaDB familiarity and migration cost. |
 | Protocol compatibility | No direct client wire dependency demonstrated. | No direct client wire dependency demonstrated. |
 
-**Provisional decision:** Nighthaven requires a relational persistence boundary; the initial database backend is not finalized. MySQL/MariaDB and PostgreSQL remain candidates, with MySQL/MariaDB a serious candidate given the reference evidence and operator familiarity. There is currently no demonstrated requirement that PostgreSQL uniquely satisfies. Select one backend before persistence implementation begins. Do not build multiple adapters for theoretical portability. Keep database-vendor types and SQL behind the selected adapter so domain and application code remain vendor-independent.
+**NIGHTHAVEN DECISION — operator direction, November 16:** MySQL is the intended Alpha/Beta/Live persistence backend, using a dedicated database separate from `nighthaven_test`. This supersedes the earlier provisional backend selection; it is not a client/protocol requirement. The final schema name (`nighthaven_live` or `nighthaven_prod` proposed), deployment mapping, production schema and adapter implementation remain deferred. See the [post-W02 operational plan](evidence/experiments/post-w02-test-service-plan.md). Do not build multiple adapters for theoretical portability. Keep database-vendor types and SQL behind the selected adapter so domain and application code remain vendor-independent.
 
 ## 11. Security boundaries
 
@@ -221,7 +223,7 @@ The first schema should be designed from Nighthaven domain and verified needs, n
 
 ## 12. Deployment topology
 
-Initial topology: one Nighthaven server process with client-required account/game listeners, one private relational database service using the backend selected before persistence implementation, and optional external DNS/HTTP bootstrap components only when demonstrated necessary by the target client. DNAS behavior is an open client interoperability question; this specification does not assume it requires a Nighthaven-side service or choose a bypass. If research establishes a replacement/bypass requirement, it must use Nighthaven-owned endpoints and explicit configuration, never another revival project's infrastructure. Use one host or a simple compose/system service for reproducible deployment; Kubernetes and distributed services are out of scope absent measured need.
+Qualify one world first. The target deployment runs Nighthaven production and Grease-Monkey testing as separate processes from the same build, with separate MySQL databases and credentials. A shared login/world-directory role is preferred if the verified client contract supports routing to those independent processes. Keep the initial deployment manageable on one host with a simple process supervisor or service manager. Client bootstrap DNS/HTTP and DNAS requirements remain evidence-driven and use Nighthaven-controlled endpoints. See the [multi-world assessment](multi-world-architecture.md).
 
 Expose only verified client endpoints. The historical reference used 9735/TCP, 10070/UDP, DNS, HTTP, and public MariaDB in its compose sample; those values are **HISTORICAL**, not target ports. Keep the selected database and admin interfaces private. Configure explicit bind addresses and firewall rules. Document install, migration, backup, restore, upgrade, health checks, and rollback. Emulator and client experiments run outside the production server dependency graph.
 
@@ -253,7 +255,7 @@ The first slice should prove process, protocol, session, persistence, and recove
 6. Persist only a demonstrated durable character change or a cleanly selected character state; close/disconnect and verify reload.
 7. Exercise transient connection loss and reconnect within the grace period only if the client protocol supports it; otherwise test internal expiry, persistence, slot release and FIFO admission without claiming client rebind support.
 
-**Explicitly out of scope:** broad NPC content, combat, abilities, quests, merchants, loot, groups, guilds, scripting, map ingestion, nonstandard race/class combinations, ruleset-specific behavior, and proprietary assets. These are later milestones. A future, separately scoped compatibility experiment may use a pre-provisioned character to test loading/display/selection of a candidate nonstandard race/class combination; that does not establish that the client creation flow permits the combination and cannot replace the standard client-driven creation path above.
+**Explicitly out of scope for standard slice acceptance:** broad NPC content, combat, abilities, quests, merchants, loot, groups, guilds, scripting, map ingestion, nonstandard race/class gameplay support, ruleset-specific behavior, and proprietary assets. Per the operator's November 14 research priority, a separate disposable race/class compatibility experiment follows successful standard creation/persistence/refreshed listing and precedes the first world-loading attempt; see the [roadmap](roadmap.md#pre-world-raceclass-compatibility-research). This does not replace standard creation acceptance or promise support for every pairing. A pre-provisioned character may diagnose loading/display/selection of an unusual combination, but cannot establish that the client creation flow permits it. If selecting a character triggers world loading, defer that action until the compatibility research pass is reviewed.
 
 ## 15. Unresolved questions and evidence gates
 
