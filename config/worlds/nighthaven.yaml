@@ -1,0 +1,12 @@
+world_id: nighthaven
+profile: production
+advertised_name: Nighthaven
+listener: { address: 127.0.0.1, port: 10071 }
+database:
+  host: 127.0.0.1
+  port: 3306
+  name: nighthaven_prod
+  user: nighthaven_world
+  password_env: NIGHTHAVEN_WORLD_DB_PASSWORD
+logging:
+  directory: logs/nighthaven

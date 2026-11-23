@@ -1,0 +1,12 @@
+world_id: nighthaven_dev
+profile: development
+advertised_name: Nighthaven Development
+listener: { address: 127.0.0.1, port: 11071 }
+database:
+  host: development.invalid
+  port: 3306
+  name: nighthaven_dev
+  user: nighthaven_dev
+  password_env: NIGHTHAVEN_DEV_DB_PASSWORD
+logging:
+  directory: logs/nighthaven_dev

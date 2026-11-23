@@ -1,0 +1,12 @@
+world_id: grease_monkey_dev
+profile: development
+advertised_name: Grease-Monkey Development
+listener: { address: 127.0.0.1, port: 11072 }
+database:
+  host: development.invalid
+  port: 3306
+  name: grease_monkey_dev
+  user: grease_monkey_dev
+  password_env: GREASE_MONKEY_DEV_DB_PASSWORD
+logging:
+  directory: logs/grease_monkey_dev
