@@ -34,7 +34,10 @@ SELECT COUNT(*) INTO @nh_reset_credentials_before FROM nighthaven_test.account_c
 SELECT COUNT(*) INTO @nh_reset_characters_before FROM nighthaven_test.characters FOR UPDATE;
 
 SET @nh_reset_scope_ok =
-    (SELECT COUNT(*) = 3 AND
+    (SELECT COUNT(*) = SUM(
+                TABLE_TYPE = 'BASE TABLE' AND ENGINE = 'InnoDB'
+                AND CAST(TABLE_NAME AS BINARY) IN ('accounts', 'account_credentials', 'characters', 'world_metadata')
+            ) AND
             SUM(
                 TABLE_TYPE = 'BASE TABLE' AND ENGINE = 'InnoDB'
                 AND CAST(TABLE_NAME AS BINARY) IN ('accounts', 'account_credentials', 'characters')
