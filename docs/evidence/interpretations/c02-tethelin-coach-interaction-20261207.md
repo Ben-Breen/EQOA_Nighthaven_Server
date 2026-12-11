@@ -1,0 +1,7 @@
+# C02 — Tethelin Coachman placement and interaction
+
+December 7, 2026, America/Chicago. Session `C02-Coach-20261207T162153644Z` used the same-host Grease-Monkey Frontiers/PCSX2 profile and the [C01 stables waypoint](c01-tethelin-coach-waypoint-20261207.md). One temporary test actor, `Tethelin Coachman`, used entity ID `3670091`.
+
+**CONFIRMED — client/protocol**, scoped to this run. PCSX2 acknowledged the actor on state channel 1, sequence 1. After targeting and trying to interact, the operator reported no visible response and one accidental attack. Six 10-byte reliable `0x0010` bodies carried the Coachman ID as a little-endian 32-bit value at byte offset 6. Two other `0x0010` bodies lacked that ID. The isolated talk input at 10:25:44.369 a.m. emitted a six-byte reliable `0x0004` body with the Coachman ID at offset 2, matching three earlier requests. One six-byte `0x000F` also carried that ID at offset 2 in the earlier mixed-input window. Its association with the accidental attack is **INFERRED**. Meanings of the other `0x0010` fields remain **UNKNOWN**.
+
+The request side of coach interaction is evidenced. Destination menu encoding, selection and travel remain open. The next test needs a verified dialogue response before attempting to move the player to Fayspires. All 942 world frames decoded, and Npcap reported zero capture drops. The client and test server closed. The temporary placement was removed from the active catalog and archived with the protected trace. Capture SHA-256 `d69e92248ca9a2558d74854e25bcd552b720a274e726e96c773d6617b9a7b0f9`.

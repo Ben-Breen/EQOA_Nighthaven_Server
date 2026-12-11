@@ -1,10 +1,10 @@
 # Pass #5 — Client/Protocol Evidence Acquisition
 
-Checkpoint date: 2026-10-25. Previous documentation review: d63bea28b198620bc2a1dfa44ae3640dfb84a5e6. Pass #5 has begun; Pass #6 and protocol implementation have not begun.
+This log starts at the October 25, 2026 checkpoint after documentation review `d63bea28`. See the [December 7 evidence closeout](#december-7-evidence-closeout) for the current status and remaining tests.
 
 E00 review, 2026-11-08 (America/Chicago). The [N01 baseline closeout](evidence/interpretations/e00-n01-baseline-closeout-20261108.md) records three comparable unpatched cold starts with matching contained DNS observations and DNAS Error (-611). NH-E00 is complete for this PCSX2/TAP baseline. The earlier N02 clean-card comparison is complete in its separate scope, and the proposed online-host repetitions remain unrun. Earlier sections retain their dated checkpoint context.
 
-## Current result
+## October 25 initial result
 
 The first checkpoint registers static observations of the operator-supplied Frontiers ISO, PNACH, original STATION.PAK, and EQOA memory card. These observations inform the experiments; they are not packet captures or completed E00/E01 results. No original-client wire fact is promoted to CONFIRMED — client/protocol.
 
@@ -334,3 +334,49 @@ The [W03 review](evidence/interpretations/e09-w03-loading-boundary-20261116.md) 
 ## November 22 W11 sustained walking and entry scope
 
 [W11](evidence/interpretations/e09-w11-walking-and-entry-guard-20261122.md) verified the one-Guide room and Ellessar's indoor-to-outdoor movement across 354 distinct position reports. W11 rejected Gizmo, Gnomercy and Scarymoe at the Ellessar-only guard before world initialization. The lab restored cleanly. Gizmo is the standard Gnome control for the next starting-location test.
+
+## November 23 W12 Gizmo control and Rogue Guild waypoint
+
+[W12 Gizmo](evidence/interpretations/e09-w12-gizmo-rogue-guild-waypoint-20261123.md) verified Gnome Rogue world entry and a walked route to the point the operator identified as the Klick Anon Rogue Guild. Stable position reports bracket the final screenshot. Direct spawn at that point, facing and faction behavior remain open. The lab restored cleanly and all queried character rows matched.
+
+[W12 Gnomercy](evidence/interpretations/e09-w12-gnomercy-necromancer-guild-waypoint-20261123.md) verified Gnome Shadowknight world entry and movement. The operator selected the final waypoint near the Necromancer guild as the candidate experimental start. Direct spawn, facing and faction behavior remain open. The lab restored cleanly and all queried character rows matched.
+
+## November 23 W13 Ogre Bard and idle warning
+
+[W13 Scarymoe](evidence/interpretations/e09-w13-scarymoe-oggok-and-idle-warning-20261123.md) verified Ogre Bard entry and movement in Oggok (SE). The warning recurred after a quiet world connection, consistent with the analyzed client's eight-second arrival threshold. A controlled idle test is needed to verify liveness behavior. The lab restored cleanly and all queried character rows matched.
+
+[W14](evidence/interpretations/e09-w14-idle-heartbeat-20261123.md) observed no warning with idle transport receipts and fixed HP/Power. All 13 idle sends matched TAP, the longest measured reply gap was 3.095 seconds, and movement plus in-game logout still worked. Longer idle and recovery under loss remain open.
+
+## December 7 evidence closeout
+
+**CONFIRMED — client/protocol**, scoped to Frontiers US `EEEE1FCC` in the W16 PCSX2 lab. Both shard selections reached their intended UDP endpoints and acknowledged distinct character lists in the same boot. S04 through S09 also establish the observed empty-list, creation, refresh and fresh-start deletion outcomes. This closes the contained discovery and initial game-session observations in NH-E03 and NH-E05. The W16 recheck matched the capture and three screenshot hashes. Its staged PNACH manifest entry now differs, leaving exact input replay open. [W16 record](evidence/experiments/post-w02-test-service-plan.md) · [S09 fresh-start control](evidence/interpretations/e05-s09-gnome-menu-control-20261114.md)
+
+The current native Release discovery smoke passed on loopback. RRTS `session-qualification` passed all 33 assertions on the December 7 working tree based on `bcb141c`. The report is `nighthaven-session-qualified-20261207-060158.json`, SHA-256 `8233300715e2c9e1892fb3fc882593318e55fa6e8d012e48f1ec1ff4933651f1`. The report records the Nighthaven.World runtime bundle SHA-256 `d45086ea12c71e42f7937f99cd47245751c4b184e84b70fc13ad250bdef13a54`. The initial restricted run failed during the disposable Station reader connection. The completed run used loopback outside that restriction and verified fixture cleanup. [Reproduction instructions](../tools/Nighthaven.Guts/README.md#rrts-scenarios)
+
+| Automated check | Passed assertions | Verified boundary |
+| --- | ---: | --- |
+| Unexpected disconnect | 17 | After an ungraceful UDP close, a fresh authenticated connection reloads the last committed position from disposable MySQL and accepts movement. The independent SQL check corroborates the checkpoint and entry revisions. |
+| Packet loss and reordering | 10 | Deterministic server-side retry, ordered reliable delivery, duplicate suppression and rejection of stale movement. |
+| Extended idle and resume | 6 | One route survives 12 simulated minutes and 240 heartbeat exchanges, then accepts movement and a reliable command. A silent route expires past the transport deadline. |
+
+### Live E11 idle closeout
+
+**CONFIRMED — client/protocol**, scoped to the installed Grease-Monkey Release and PCSX2 2.8.2.0 test profile. E11-I01 records 12 minutes of idle traffic on one world route, followed by acknowledged movement and normal logout. The server acknowledged all 26 client arrivals during idle, and the longest server packet gap was 3.264 seconds. The operator reported no connection warning. This closes the supported-client idle/resume leg. [E11-I01 result and capture hashes](evidence/interpretations/e11-i01-idle-resume-20261207.md)
+
+### Live E11 checkpoint recovery closeout
+
+**CONFIRMED — client/protocol**, scoped to the same Grease-Monkey and PCSX2 profile. E11-R01 verified three distinct world instances for one character. Normal logout committed a checkpoint. A second login loaded it, received movement away, and then lost the client without an in-game logout. A third login restored the exact checkpoint position and heading. MySQL corroborated revisions 1, 2, and 3 with the same saved position and timestamp before the final normal logout. The operator saw the same saved spot. [E11-R01 result and capture hashes](evidence/interpretations/e11-r01-checkpoint-recovery-20261207.md)
+
+### Live E11 single-reply loss closeout
+
+**CONFIRMED — client/protocol**, scoped to one intentionally suppressed reliable help reply on the scratch Grease-Monkey build. E11-P01 records an identical reliable frame on the wire 2.185 seconds after the suppression, its client acknowledgement, and later acknowledged movement on the same world route. The scratch instance stopped and the installed runtime hashes were unchanged. [E11-P01 result and capture hashes](evidence/interpretations/e11-p01-single-reply-loss-20261207.md)
+
+### Remaining evidence in collection order
+
+1. **Tethelin → Fayspires coach pilot.** The current coach role supports placement and visibility. Establish the Tethelin Coachman interaction and destination selection, and verify the Tethelin coach stand and a separate safe passenger arrival point in Fayspires. Qualify one direction on Grease-Monkey. Record the selected destination, the client transition, the measured landing point and the first accepted movement in Fayspires. The W07 location display already named both settlements before any coach travel, so use the landing position and a recognizable Fayspires landmark to confirm the city. Ledger or eligibility behavior remains open. [Placement and visibility scope](development/operations-tools.md#grease-monkey-stationary-city-staff) · [W07 location display](evidence/interpretations/e09-w07-avatar-hud-movement-20261121.md)
+   C01 recorded both waypoints, C02 verified the talk request, and C03 verified the Fayspires selection. C04 and C05 confirmed travel to Fayspires and walking at the adjusted landing. C06 confirmed the reverse trip and walking at the original Tethelin stables point. C07 landed at the adjusted passenger marker and the operator approved it. C08 verified two signatures for one character and walking from the adjusted Tethelin spot. In the corrected retest, the operator saw Fayspires after a fresh login and Tethelin after the ride in the same session. The scratch two-stop Grease-Monkey pilot passed its client check. The shared server now has a Grease-Monkey-only implementation with a world-scoped, account-wide MySQL ledger. The coach build was activated on the installed Grease-Monkey world on December 7, 2026. Readiness and runtime ledger read and insert access were verified. A live coach ride on the deployed build and broader eligibility remain open. [C08 coach ledger and retest](evidence/interpretations/c08-coach-ledger-20261207.md) · [C05 adjusted landing](evidence/interpretations/c05-fayspires-adjusted-landing-20261207.md) · [C06 reverse ride](evidence/interpretations/c06-fayspires-tethelin-ride-20261207.md) · [C07 adjusted landing](evidence/interpretations/c07-tethelin-adjusted-landing-20261207.md)
+2. **NH-E11-STABILITY.** Use a separate supported-client run for packet reordering and broader loss patterns. Durable stats and transparent session reattachment require independent coverage under NH-E11.
+3. **NH-E06 and NH-E07.** Extend framing and reliability fixtures for boundary sizes, sequence wrap and older retransmits. Collect client observations only for cases where the acceptance or recovery decision depends on the client. Keep the build and profile fixed between the baseline and perturbation.
+4. **NH-E04 and remaining session negatives.** Use a disposable test account to capture the visible wrong-password and retry behavior. Existing synthetic wrong-credential, expired-offer and single-use offer checks qualify only the implementation. A cold positive playthrough covers account and character creation separately.
+5. **NH-E10.** Use two contained clients to compare accepted movement, correction and what the observer sees across visibility range. Single-client movement and synthetic checks provide a baseline.
+6. **Compatibility follow-ups.** Scope E00–E02 to the validated lab profile until physical hardware, broader client revisions or a smaller bootstrap profile are required. E08 experimental pairing coverage, safe starting locations and factions are separate from the standard creation baseline. Progression, Tunar and banking have their own gameplay and persistence prerequisites.
