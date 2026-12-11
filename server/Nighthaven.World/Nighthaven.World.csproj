@@ -8,6 +8,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Nighthaven.Accounts/Nighthaven.Accounts.csproj" />
+    <ProjectReference Include="../Nighthaven.Diagnostics/Nighthaven.Diagnostics.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="MySqlConnector" Version="[3.0.0]" />
     <PackageReference Include="YamlDotNet" Version="[18.1.0]" />

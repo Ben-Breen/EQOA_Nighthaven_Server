@@ -63,13 +63,17 @@ function Get-E01Crc32 {
 }
 
 function Get-E01BootstrapCatalog {
-    param([ValidatePattern('^[ -~]{1,512}\z')][string]$ChangesText = 'Nighthaven laboratory bootstrap.')
+    param(
+        [ValidatePattern('^[ -~]{1,512}\z')][string]$ChangesText = 'Nighthaven laboratory bootstrap.',
+        [Net.IPAddress]$PatchAddress = [Net.IPAddress]::Parse('198.18.0.1'),
+        [ValidateRange(1,65535)][int]$PatchPort = 7000
+    )
 
     # Independent candidate, not a copy/replay of the reference manifest or file entries.
     # Empty Distribution and selected version values are hypotheses, not validated minima.
     $changes=[Text.Encoding]::ASCII.GetBytes("$ChangesText`r`n")
     $crc=(Get-E01Crc32 $changes).ToString([Globalization.CultureInfo]::InvariantCulture)
-    $xml="<?xml version=`"1.0`" encoding=`"UTF-8`"?>`n<VerantPatcher Version=`"1`"><Product Version=`"36`"><Distribution Name=`"Nighthaven`" UseCRC=`"True`"/><Changes Version=`"0`" CRC=`"$crc`" Server=`"198.18.0.1`" Port=`"7000`" RemotePath=`"/patch/eqoa/Changes.txt`"/></Product></VerantPatcher>`n"
+    $xml="<?xml version=`"1.0`" encoding=`"UTF-8`"?>`n<VerantPatcher Version=`"1`"><Product Version=`"36`"><Distribution Name=`"Nighthaven`" UseCRC=`"True`"/><Changes Version=`"0`" CRC=`"$crc`" Server=`"$PatchAddress`" Port=`"$PatchPort`" RemotePath=`"/patch/eqoa/Changes.txt`"/></Product></VerantPatcher>`n"
     $plain=[Text.UTF8Encoding]::new($false).GetBytes($xml)
     $memory=[IO.MemoryStream]::new()
     try{$gzip=[IO.Compression.GZipStream]::new($memory,[IO.Compression.CompressionLevel]::Optimal,$true);try{$gzip.Write($plain,0,$plain.Length)}finally{$gzip.Dispose()};$compressed=$memory.ToArray()}finally{$memory.Dispose()}

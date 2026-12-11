@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Nighthaven Operations Dashboard</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <span class="brand">Nighthaven</span>
+      <nav aria-label="Dashboard">
+        <a href="#worlds">Worlds</a>
+        <a href="#events">Events</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="masthead">
+      <h1>Operations dashboard</h1>
+      <div class="updates">
+        <p id="refresh-state">Connecting to NOD…</p>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+    </div>
+    <section id="worlds" aria-labelledby="world-title">
+      <h2 id="world-title">World readiness</h2>
+      <div id="world-list" class="world-list"></div>
+    </section>
+    <section id="events" aria-labelledby="event-title">
+      <div class="section-heading">
+        <h2 id="event-title">Recent diagnostic events</h2>
+        <button id="clear-events" type="button" disabled>Clear events</button>
+      </div>
+      <div class="event-panel">
+        <p id="empty-events">Waiting for diagnostic events.</p>
+        <table id="event-table" hidden>
+          <caption class="sr-only">Latest structured diagnostic events</caption>
+          <thead><tr><th scope="col">Time</th><th scope="col">World</th><th scope="col">Subsystem</th><th scope="col">Event</th></tr></thead>
+          <tbody id="event-list"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -17,8 +17,9 @@ internal readonly record struct ConfigLocation(string File, string Key = "", lon
     {
         "schema_version" or "world_id" or "profile" or "advertised_name" or "listener" or
         "address" or "port" or "database" or "host" or "name" or "user" or "password_env" or
-        "creation" or "policy" or "experimental_allowlist" or "race" or "class" or "origin" or
-        "features" or "logging" or "directory" or "level" => member,
+        "creation" or "policy" or "experimental_allowlist" or "roster_pages" or "client_pager" or "race" or "class" or "origin" or
+        "features" or "logging" or "directory" or "level" or "coach_travel" or "enabled" or "stops" or
+        "stop_id" or "destination_name" or "npc" or "landing" => member,
         _ => "<unknown key>"
     };
 

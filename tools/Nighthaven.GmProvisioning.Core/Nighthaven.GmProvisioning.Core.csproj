@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Nighthaven.GmProvisioning</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="nighthaven-gm" />
+    <InternalsVisibleTo Include="nighthaven-gm-gui" />
+    <ProjectReference Include="../../server/Nighthaven.Accounts/Nighthaven.Accounts.csproj" />
+    <PackageReference Include="MySqlConnector" Version="[3.0.0]" />
+  </ItemGroup>
+</Project>

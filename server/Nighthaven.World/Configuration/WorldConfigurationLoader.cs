@@ -1,4 +1,5 @@
 using System.Globalization;
+using Nighthaven.World.Discovery;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
@@ -207,6 +208,8 @@ internal static class WorldConfigurationLoader
         private string? databaseUser;
         private string? databasePasswordEnv;
         private string? creationPolicy;
+        private int rosterPages = CreationSettings.DefaultRosterPages;
+        private ConfigLocation? pagerLocation;
         private ConfigLocation? policyLocation;
         private IReadOnlyList<CreationTuple> allowlist = Array.Empty<CreationTuple>();
         private ConfigLocation? allowlistLocation;
@@ -251,7 +254,18 @@ internal static class WorldConfigurationLoader
 
             if (layer.Get("creation")?.Map() is { } creation)
             {
-                creation.Only("policy", "experimental_allowlist");
+                creation.Only("policy", "experimental_allowlist", "roster_pages", "client_pager");
+                if (creation.Get("roster_pages") is { } pages)
+                    rosterPages = ReadInteger(pages, 1, CreationSettings.MaximumRosterPages);
+                if (creation.Get("client_pager") is { } pager)
+                {
+                    pagerLocation = pager.Scalar().Value switch
+                    {
+                        "true" => pager.Location,
+                        "false" => null,
+                        _ => throw pager.Location.Error("Expected true or false.")
+                    };
+                }
                 if (creation.Get("policy") is { } policy)
                 {
                     creationPolicy = ReadChoice(policy, "original", "original_plus_allowlist");
@@ -265,8 +279,14 @@ internal static class WorldConfigurationLoader
                 }
             }
 
-            // The registry is empty until the first toggleable feature exists.
-            layer.Get("features")?.Map().Only();
+            if (layer.Get("features")?.Map() is { } features)
+            {
+                features.Only("native_commands", "coach_travel");
+                if (features.Get("coach_travel") is { } coaches)
+                    CoachTravel = CoachTravelSettings.Read(coaches.Map());
+                if (features.Get("native_commands") is { } native)
+                    NativeCommands = NativeCommandSettings.Read(native.Map());
+            }
 
             if (layer.Get("logging")?.Map() is { } logging)
             {
@@ -281,10 +301,21 @@ internal static class WorldConfigurationLoader
             }
         }
 
+        private NativeCommandSettings? NativeCommands { get; set; }
+        private CoachTravelSettings? CoachTravel { get; set; }
+
         public WorldConfiguration Resolve(
             ConfigMap world, string root, string worldId, string profile, string name, string logLevel)
         {
             var location = world.Location;
+            if (pagerLocation is { } pager && (worldId != "grease_monkey" || profile != "testing"))
+                throw pager.Error("The Frontiers client pager is available only on Grease-Monkey.");
+            if (NativeCommands is not null && (worldId != "grease_monkey" || profile != "testing"))
+            {
+                throw location.Error("Native command rehearsal is available only on Grease-Monkey.");
+            }
+            if (CoachTravel is not null && (worldId != "grease_monkey" || profile != "testing"))
+                throw location.Error("The coach travel pilot is available only on Grease-Monkey.");
             var policy = creationPolicy ?? throw Missing(location, "creation.policy");
             if (profile == "production" && policy != "original")
             {
@@ -310,7 +341,7 @@ internal static class WorldConfigurationLoader
                 logLevel);
 
             return new WorldConfiguration(SchemaVersion, worldId, profile, name, listener, database,
-                new CreationSettings(policy, allowlist), logging);
+                new CreationSettings(policy, allowlist, rosterPages, pagerLocation.HasValue), logging, NativeCommands, CoachTravel);
         }
 
         private string ResolveDirectory(string path, string root)

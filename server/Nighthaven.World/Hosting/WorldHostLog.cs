@@ -1,18 +1,17 @@
 using System.Text;
-using System.Text.Json;
+using Nighthaven.Diagnostics;
 
 namespace Nighthaven.World.Hosting;
 
-internal sealed class WorldHostLog : IDisposable
+internal sealed class WorldHostLog : IAsyncDisposable
 {
-    private readonly StreamWriter writer;
-    private readonly string worldId;
+    public DiagnosticSession Diagnostics { get; }
 
-    public WorldHostLog(string directory, string worldId)
+    public WorldHostLog(string directory, string worldId, bool console)
     {
-        this.worldId = worldId;
-        writer = new StreamWriter(new FileStream(Path.Combine(directory, "host.ndjson"),
+        var writer = new StreamWriter(new FileStream(Path.Combine(directory, "host.ndjson"),
             FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+        Diagnostics = new DiagnosticSession("nighthaven-world", worldId, writer, console ? Console.Out : null);
     }
 
     public static FileStream AcquireDirectory(string directory, string worldId)
@@ -53,18 +52,8 @@ internal sealed class WorldHostLog : IDisposable
         }
     }
 
-    public void Write(string name, string? reason = null, string? directoryStatus = null)
-    {
-        writer.WriteLine(JsonSerializer.Serialize(new
-        {
-            timestamp_utc = DateTimeOffset.UtcNow,
-            world_id = worldId,
-            process_id = Environment.ProcessId,
-            @event = name,
-            reason,
-            directory_status = directoryStatus
-        }));
-    }
+    public void Write(string name, string? reason = null, string? directoryStatus = null, string subsystem = "world") =>
+        Diagnostics.Publish(name, subsystem, reason, directoryStatus);
 
-    public void Dispose() => writer.Dispose();
+    public ValueTask DisposeAsync() => Diagnostics.DisposeAsync();
 }

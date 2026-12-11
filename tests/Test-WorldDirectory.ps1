@@ -44,6 +44,7 @@ function Start-Directory([string]$First, [string]$Second, [string]$Inventory = $
         $start.ArgumentList.Add([string]$argument)
     }
     $null = $start.Environment.Remove('NIGHTHAVEN_LOG_LEVEL')
+    $null = $start.Environment.Remove('NIGHTHAVEN_DEVELOPMENT_LOGIN_TOKEN')
     $null = $start.Environment.Remove('NIGHTHAVEN_DIRECTORY_TOKEN_NIGHTHAVEN_DEV')
     $null = $start.Environment.Remove('NIGHTHAVEN_DIRECTORY_TOKEN_GREASE_MONKEY_DEV')
     if ($First) { $start.Environment['NIGHTHAVEN_DIRECTORY_TOKEN_NIGHTHAVEN_DEV'] = $First }

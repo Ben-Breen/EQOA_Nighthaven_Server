@@ -72,13 +72,14 @@ logging:
     }
 }
 
-function Start-World($Fixture, [string]$HealthPort, [switch]$SetSecret, [hashtable]$Environment = @{}) {
+function Start-World($Fixture, [string]$HealthPort, [switch]$SetSecret, [hashtable]$Environment = @{},
+    [string[]]$Mode = @('--run-development')) {
     $start = [Diagnostics.ProcessStartInfo]::new($Dotnet)
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    foreach ($argument in @($cli, '--config', $Fixture.Config, '--run-development', '--health-port', $HealthPort)) {
+    foreach ($argument in @($cli, '--config', $Fixture.Config) + $Mode + @('--health-port', $HealthPort)) {
         $start.ArgumentList.Add([string]$argument)
     }
     $null = $start.Environment.Remove('NIGHTHAVEN_LOG_LEVEL')
@@ -247,6 +248,17 @@ try {
     $production = New-WorldFixture 'nighthaven' $spareUdp.Port -Profile 'production'
     $blocked = Get-WorldExit (Start-World $production $spareHealth.Port)
     Assert-Test 'Development runtime rejects the production profile' ($blocked.Code -ne 0 -and $blocked.Text -match 'development')
+    $blocked = Get-WorldExit (Start-World $alpha $spareHealth.Port -Mode '--run-world')
+    Assert-Test 'Release world startup requires testing or production configuration' (
+        $blocked.Code -eq 1 -and $blocked.Text -match 'requires the testing or production profile'
+    )
+    $blocked = Get-WorldExit (Start-World $production $spareHealth.Port -Mode @('--run-world', '--run-development'))
+    Assert-Test 'World and development run modes cannot be combined' ($blocked.Code -eq 2 -and $blocked.Text -match 'exactly one')
+    $blocked = Get-WorldExit (Start-World $production '65536' -Mode '--run-world')
+    Assert-Test 'Release world startup validates its health port' ($blocked.Code -eq 2 -and $blocked.Text -match 'health.port')
+    $externalTesting = New-WorldFixture 'external_testing' $spareUdp.Port -Profile 'testing' -Address '192.0.2.1'
+    $blocked = Get-WorldExit (Start-World $externalTesting $spareHealth.Port -Mode '--run-world')
+    Assert-Test 'Release world startup rejects non-loopback listeners' ($blocked.Code -eq 1 -and $blocked.Text -match 'loopback')
     $blocked = Get-WorldExit (Start-World $healthConflict '65536')
     Assert-Test 'Development runtime rejects an out-of-range health port' ($blocked.Code -ne 0 -and $blocked.Text -match 'health.port')
 
@@ -300,4 +312,4 @@ finally {
 }
 
 $checks | ForEach-Object { Write-Host "PASS $_" }
-Write-Host "$($checks.Count) development host checks passed."
+Write-Host "$($checks.Count) world host checks passed."

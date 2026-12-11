@@ -1,15 +1,223 @@
+# EQOA Nighthaven Server
+# Grease-Monkey experimental dev world
+
 world_id: grease_monkey
 profile: testing
 advertised_name: Grease-Monkey
-listener: { address: 127.0.0.1, port: 10072 }
+
+listener:
+  address: 127.0.0.1
+  port: 10072
+
 database:
   host: 127.0.0.1
   port: 3306
   name: nighthaven_test
   user: grease_monkey_world
   password_env: GREASE_MONKEY_WORLD_DB_PASSWORD
+
 logging:
   directory: logs/grease_monkey
+
+features:
+  coach_travel:
+    enabled: true
+    stops:
+      - stop_id: tethelin
+        destination_name: Tethelin
+        npc: { id: 3670091, role: coach, name: Tethelin Coachman, race: 1, gender: 0, world: 0, x: 18424.104, y: 54.126, z: 7494.808, heading: -0.687223 }
+        landing: { world: 0, x: 18418.317, y: 54.126, z: 7499.656, heading: 2.50346 }
+      - stop_id: fayspires
+        destination_name: Fayspires
+        npc: { id: 3670092, role: coach, name: Fayspires Coachman, race: 1, gender: 0, world: 0, x: 19478.858, y: 54.126, z: 7046.817, heading: -0.63814 }
+        landing: { world: 0, x: 19475.547, y: 54.126, z: 7049.695, heading: 2.38074 }
+      - stop_id: klick_anon
+        destination_name: "Klick Anon"
+        npc: { id: 3670093, role: coach, name: Klick Anon Coachman, race: 3, gender: 0, world: 0, x: 23464.15, y: 54.126, z: 6490.212, heading: -2.35619 }
+        landing: { world: 0, x: 23454.789, y: 54.126, z: 6481.494, heading: 0.73631 }
+      - stop_id: neriak
+        destination_name: "Neriak"
+        npc: { id: 3670094, role: coach, name: Neriak Coachman, race: 2, gender: 0, world: 0, x: 24928.811, y: 29.431, z: 9429.333, heading: -3.06796 }
+        landing: { world: 0, x: 24927.83, y: 29.485, z: 9419.049, heading: 0.07363 }
+      - stop_id: bobble_by_water
+        destination_name: "Bobble By Water"
+        npc: { id: 3670095, role: coach, name: Bobble Water Coachman, race: 7, gender: 0, world: 0, x: 24646.105, y: 54.126, z: 11860.779, heading: 2.18439 }
+        landing: { world: 0, x: 24653.088, y: 54.126, z: 11855.435, heading: -0.9572 }
+      - stop_id: freeport
+        destination_name: "Freeport"
+        npc: { id: 3670096, role: coach, name: Freeport Coachman, race: 0, gender: 0, world: 0, x: 25274.166, y: 54.126, z: 15718.052, heading: 0.07363 }
+        landing: { world: 0, x: 25275.775, y: 54.126, z: 15723.495, heading: -2.99433 }
+      - stop_id: muriels_tea_garden
+        destination_name: "Muriel's Tea Garden"
+        npc: { id: 3670097, role: coach, name: Tea Garden Coachman, race: 0, gender: 0, world: 0, x: 23370.643, y: 54.126, z: 19637.51, heading: -1.98804 }
+        landing: { world: 0, x: 23361.15, y: 54.126, z: 19633.42, heading: 1.15355 }
+      - stop_id: hazinak_evil
+        destination_name: "Hazinak (Evil)"
+        npc: { id: 3670098, role: coach, name: Hazinak Evil Coachman, race: 5, gender: 0, world: 0, x: 25121.051, y: 54.126, z: 27169.062, heading: -0.53996 }
+        landing: { world: 0, x: 25114.652, y: 54.126, z: 27179.941, heading: 2.62618 }
+      - stop_id: hazinak_good
+        destination_name: "Hazinak (Good)"
+        npc: { id: 3670099, role: coach, name: Hazinak Good Coachman, race: 0, gender: 0, world: 0, x: 24886.859, y: 74.828, z: 27600.434, heading: 2.06167 }
+        landing: { world: 0, x: 24898.455, y: 76.817, z: 27597.896, heading: -1.44808 }
+  native_commands:
+    enabled: true
+    observe_chat: true
+    text_aliases: true
+    gm_enabled: true
+    duty: { duration_seconds: 14400, inactivity_seconds: 14400, absolute_lifetime_seconds: 14400 }
+
 creation:
+  policy: original_plus_allowlist
+  roster_pages: 3
+  client_pager: true
   experimental_allowlist:
+    - { race: barbarian, class: alchemist, origin: default }
+    - { race: barbarian, class: bard, origin: default }
+    - { race: barbarian, class: cleric, origin: default }
+    - { race: barbarian, class: druid, origin: default }
+    - { race: barbarian, class: enchanter, origin: default }
+    - { race: barbarian, class: magician, origin: default }
+    - { race: barbarian, class: monk, origin: default }
+    - { race: barbarian, class: necromancer, origin: default }
+    - { race: barbarian, class: paladin, origin: default }
+    - { race: barbarian, class: ranger, origin: default }
+    - { race: barbarian, class: rogue, origin: default }
+    - { race: barbarian, class: shadowknight, origin: default }
+    - { race: barbarian, class: shaman, origin: default }
+    - { race: barbarian, class: warrior, origin: default }
+    - { race: barbarian, class: wizard, origin: default }
+    - { race: dark_elf, class: alchemist, origin: default }
+    - { race: dark_elf, class: bard, origin: default }
+    - { race: dark_elf, class: cleric, origin: default }
+    - { race: dark_elf, class: druid, origin: default }
+    - { race: dark_elf, class: enchanter, origin: default }
+    - { race: dark_elf, class: magician, origin: default }
+    - { race: dark_elf, class: monk, origin: default }
+    - { race: dark_elf, class: necromancer, origin: default }
+    - { race: dark_elf, class: paladin, origin: default }
+    - { race: dark_elf, class: ranger, origin: default }
+    - { race: dark_elf, class: rogue, origin: default }
+    - { race: dark_elf, class: shadowknight, origin: default }
+    - { race: dark_elf, class: shaman, origin: default }
+    - { race: dark_elf, class: warrior, origin: default }
+    - { race: dark_elf, class: wizard, origin: default }
+    - { race: dwarf, class: alchemist, origin: default }
+    - { race: dwarf, class: bard, origin: default }
+    - { race: dwarf, class: cleric, origin: default }
+    - { race: dwarf, class: druid, origin: default }
+    - { race: dwarf, class: enchanter, origin: default }
+    - { race: dwarf, class: magician, origin: default }
+    - { race: dwarf, class: monk, origin: default }
+    - { race: dwarf, class: necromancer, origin: default }
+    - { race: dwarf, class: paladin, origin: default }
+    - { race: dwarf, class: ranger, origin: default }
+    - { race: dwarf, class: rogue, origin: default }
+    - { race: dwarf, class: shadowknight, origin: default }
+    - { race: dwarf, class: shaman, origin: default }
+    - { race: dwarf, class: warrior, origin: default }
+    - { race: dwarf, class: wizard, origin: default }
+    - { race: elf, class: alchemist, origin: default }
+    - { race: elf, class: bard, origin: default }
+    - { race: elf, class: cleric, origin: default }
+    - { race: elf, class: druid, origin: default }
+    - { race: elf, class: enchanter, origin: default }
+    - { race: elf, class: magician, origin: default }
+    - { race: elf, class: monk, origin: default }
+    - { race: elf, class: necromancer, origin: default }
+    - { race: elf, class: paladin, origin: default }
+    - { race: elf, class: ranger, origin: default }
+    - { race: elf, class: rogue, origin: default }
+    - { race: elf, class: shadowknight, origin: default }
+    - { race: elf, class: shaman, origin: default }
+    - { race: elf, class: warrior, origin: default }
+    - { race: elf, class: wizard, origin: default }
+    - { race: erudite, class: alchemist, origin: default }
+    - { race: erudite, class: bard, origin: default }
+    - { race: erudite, class: cleric, origin: default }
+    - { race: erudite, class: druid, origin: default }
+    - { race: erudite, class: enchanter, origin: default }
+    - { race: erudite, class: magician, origin: default }
+    - { race: erudite, class: monk, origin: default }
+    - { race: erudite, class: necromancer, origin: default }
+    - { race: erudite, class: paladin, origin: default }
+    - { race: erudite, class: ranger, origin: default }
+    - { race: erudite, class: rogue, origin: default }
+    - { race: erudite, class: shadowknight, origin: default }
+    - { race: erudite, class: shaman, origin: default }
+    - { race: erudite, class: warrior, origin: default }
+    - { race: erudite, class: wizard, origin: default }
+    - { race: gnome, class: alchemist, origin: default }
+    - { race: gnome, class: bard, origin: default }
+    - { race: gnome, class: cleric, origin: default }
+    - { race: gnome, class: druid, origin: default }
+    - { race: gnome, class: enchanter, origin: default }
+    - { race: gnome, class: magician, origin: default }
     - { race: gnome, class: monk, origin: default }
+    - { race: gnome, class: necromancer, origin: default }
+    - { race: gnome, class: paladin, origin: default }
+    - { race: gnome, class: ranger, origin: default }
+    - { race: gnome, class: rogue, origin: default }
+    - { race: gnome, class: shadowknight, origin: default }
+    - { race: gnome, class: shaman, origin: default }
+    - { race: gnome, class: warrior, origin: default }
+    - { race: gnome, class: wizard, origin: default }
+    - { race: halfling, class: alchemist, origin: default }
+    - { race: halfling, class: bard, origin: default }
+    - { race: halfling, class: cleric, origin: default }
+    - { race: halfling, class: druid, origin: default }
+    - { race: halfling, class: enchanter, origin: default }
+    - { race: halfling, class: magician, origin: default }
+    - { race: halfling, class: monk, origin: default }
+    - { race: halfling, class: necromancer, origin: default }
+    - { race: halfling, class: paladin, origin: default }
+    - { race: halfling, class: ranger, origin: default }
+    - { race: halfling, class: rogue, origin: default }
+    - { race: halfling, class: shadowknight, origin: default }
+    - { race: halfling, class: shaman, origin: default }
+    - { race: halfling, class: warrior, origin: default }
+    - { race: halfling, class: wizard, origin: default }
+    - { race: human, class: alchemist, origin: default }
+    - { race: human, class: bard, origin: default }
+    - { race: human, class: cleric, origin: default }
+    - { race: human, class: druid, origin: default }
+    - { race: human, class: enchanter, origin: default }
+    - { race: human, class: magician, origin: default }
+    - { race: human, class: monk, origin: default }
+    - { race: human, class: necromancer, origin: default }
+    - { race: human, class: paladin, origin: default }
+    - { race: human, class: ranger, origin: default }
+    - { race: human, class: rogue, origin: default }
+    - { race: human, class: shadowknight, origin: default }
+    - { race: human, class: shaman, origin: default }
+    - { race: human, class: warrior, origin: default }
+    - { race: human, class: wizard, origin: default }
+    - { race: ogre, class: alchemist, origin: default }
+    - { race: ogre, class: bard, origin: default }
+    - { race: ogre, class: cleric, origin: default }
+    - { race: ogre, class: druid, origin: default }
+    - { race: ogre, class: enchanter, origin: default }
+    - { race: ogre, class: magician, origin: default }
+    - { race: ogre, class: monk, origin: default }
+    - { race: ogre, class: necromancer, origin: default }
+    - { race: ogre, class: paladin, origin: default }
+    - { race: ogre, class: ranger, origin: default }
+    - { race: ogre, class: rogue, origin: default }
+    - { race: ogre, class: shadowknight, origin: default }
+    - { race: ogre, class: shaman, origin: default }
+    - { race: ogre, class: warrior, origin: default }
+    - { race: ogre, class: wizard, origin: default }
+    - { race: troll, class: alchemist, origin: default }
+    - { race: troll, class: bard, origin: default }
+    - { race: troll, class: cleric, origin: default }
+    - { race: troll, class: druid, origin: default }
+    - { race: troll, class: enchanter, origin: default }
+    - { race: troll, class: magician, origin: default }
+    - { race: troll, class: monk, origin: default }
+    - { race: troll, class: necromancer, origin: default }
+    - { race: troll, class: paladin, origin: default }
+    - { race: troll, class: ranger, origin: default }
+    - { race: troll, class: rogue, origin: default }
+    - { race: troll, class: shadowknight, origin: default }
+    - { race: troll, class: shaman, origin: default }
+    - { race: troll, class: warrior, origin: default }
+    - { race: troll, class: wizard, origin: default }

@@ -1,10 +1,14 @@
 # Requires PowerShell 7 and a Release build of Nighthaven.World.
-param([string]$Dotnet = 'dotnet')
+param(
+    [string]$Dotnet = 'dotnet',
+    [string]$WorldDll
+)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $repo = Split-Path -Parent $PSScriptRoot
-$cli = Join-Path $repo 'server/Nighthaven.World/bin/Release/net10.0/nighthaven-world.dll'
+$cli = if ($WorldDll) { (Resolve-Path -LiteralPath $WorldDll).Path }
+    else { Join-Path $repo 'server/Nighthaven.World/bin/Release/net10.0/nighthaven-world.dll' }
 if (!(Test-Path -LiteralPath $cli -PathType Leaf)) {
     throw 'Build Nighthaven.World in Release before running these tests.'
 }
@@ -55,9 +59,11 @@ function Test-ChangedWorld([string]$File, [string]$Updated, [string[]]$CliArgs, 
 
 try {
     $null = New-Item -ItemType Directory -Path $root
-    Copy-Item -LiteralPath (Join-Path $repo 'config') -Destination $config -Recurse
+    $null = New-Item -ItemType Directory -Path $config
+    foreach ($entry in @('defaults.yaml', 'profiles', 'worlds')) {
+        Copy-Item -LiteralPath (Join-Path $repo "config/$entry") -Destination $config -Recurse
+    }
     $prodText = [IO.File]::ReadAllText($production)
-    $testText = [IO.File]::ReadAllText($testing)
     $defaultsText = [IO.File]::ReadAllText($defaults)
     $profileText = [IO.File]::ReadAllText($testingProfile)
     $validateProd = @('--config', $production, '--validate-config')
@@ -65,9 +71,32 @@ try {
     $inventory = @('--validate-inventory', $worlds)
 
     Remove-Item -LiteralPath "Env:$logVariable", "Env:$dbVariable" -ErrorAction SilentlyContinue
-    Assert-Test 'Both example profiles validate together' ((Invoke-World $inventory).Contains('Validated 2'))
+    Assert-Test 'Both configured worlds validate together' ((Invoke-World $inventory).Contains('Validated 2'))
+    $testText = @'
+world_id: grease_monkey
+profile: testing
+advertised_name: Grease-Monkey
+listener: { address: 127.0.0.1, port: 10072 }
+database:
+  host: 127.0.0.1
+  port: 3306
+  name: nighthaven_test
+  user: grease_monkey_world
+  password_env: GREASE_MONKEY_WORLD_DB_PASSWORD
+logging:
+  directory: logs/grease_monkey
+creation:
+  experimental_allowlist:
+    - { race: gnome, class: monk, origin: default }
+'@
+    [IO.File]::WriteAllText($testing, $testText)
     Assert-Test 'Protected world defaults to original creation' ((Get-EffectiveConfig $production).creation.policy -eq 'original')
     $effective = Get-EffectiveConfig $testing
+    Assert-Test 'Character roster defaults to three pages' ($effective.creation.roster_pages -eq 3)
+    Assert-Test 'Client pager advertisement defaults off' (!$effective.creation.client_pager)
+    [IO.File]::WriteAllText($testing, $testText.Replace('  experimental_allowlist:', "  roster_pages: 5${newLine}  experimental_allowlist:"))
+    Assert-Test 'The world can opt in to five character pages' ((Get-EffectiveConfig $testing).creation.roster_pages -eq 5)
+    [IO.File]::WriteAllText($testing, $testText)
     Assert-Test 'Preferred display name and creation tuple' (
         $effective.advertised_name -ceq 'Grease-Monkey' -and $effective.creation.experimental_allowlist[0].class -ceq 'monk'
     )
@@ -128,9 +157,14 @@ try {
         @{ Label = 'Unsupported schema version'; Text = "schema_version: 2${newLine}" + $testText; Error = 'schema_version' },
         @{ Label = 'Quoted port'; Text = $testText.Replace('port: 10072', 'port: "10072"'); Error = 'decimal integer' },
         @{ Label = 'Out-of-range port'; Text = $testText.Replace('port: 10072', 'port: 65536'); Error = 'decimal integer' },
+        @{ Label = 'Zero character pages'; Text = $testText.Replace('  experimental_allowlist:', "  roster_pages: 0${newLine}  experimental_allowlist:"); Error = 'creation.roster_pages' },
+        @{ Label = 'More than five character pages'; Text = $testText.Replace('  experimental_allowlist:', "  roster_pages: 6${newLine}  experimental_allowlist:"); Error = 'creation.roster_pages' },
         @{ Label = 'Listener hostname in place of address'; Text = $testText.Replace('address: 127.0.0.1', 'address: localhost'); Error = 'address literal' },
         @{ Label = 'Boolean advertised name'; Text = $testText.Replace('advertised_name: Grease-Monkey', 'advertised_name: true'); Error = 'single-line string' },
         @{ Label = 'Unregistered feature'; Text = $testText + "${newLine}features: { town_notice_board: true }"; Error = 'Unknown setting' },
+        @{ Label = 'GM native commands require native dispatch'; Text = $testText + "${newLine}features: { native_commands: { gm_enabled: true } }"; Error = 'require native commands' },
+        @{ Label = 'Unknown native command rule'; Text = $testText + "${newLine}features: { native_commands: { commands: { unexpected: { enabled: false } } } }"; Error = 'Unknown native command' },
+        @{ Label = 'Native duty timeout outside bounds'; Text = $testText + "${newLine}features: { native_commands: { duty: { inactivity_seconds: 0 } } }"; Error = 'Number is out of range' },
         @{ Label = 'Missing required value'; Text = $testText.Replace('port: 10072', ''); Error = 'Required setting is missing' },
         @{ Label = 'Unknown catalog class'; Text = $testText.Replace('class: monk', 'class: invalid'); Error = 'creation.experimental_allowlist[0].class' },
         @{ Label = 'Non-Human origin'; Text = $testText.Replace('origin: default', 'origin: east'); Error = 'creation.experimental_allowlist[0].origin' },
@@ -142,6 +176,33 @@ try {
         $null = Test-ChangedWorld $testing $case.Text $validateTest $case.Error
         Assert-Test $case.Label $true
     }
+    $null = Test-ChangedWorld $production ($prodText + "${newLine}features: { native_commands: { enabled: true } }") $validateProd 'available only on Grease-Monkey'
+    Assert-Test 'Production rejects native command configuration before promotion' $true
+    $null = Test-ChangedWorld $production ($prodText + "${newLine}creation: { client_pager: true }") $validateProd 'available only on Grease-Monkey'
+    Assert-Test 'Production rejects the Frontiers pager advertisement' $true
+    $coachConfig = [IO.File]::ReadAllText((Join-Path $repo 'config/worlds/grease-monkey.yaml'))
+    $coachBlock = [regex]::Match($coachConfig, '(?ms)^  coach_travel:\r?\n.*?(?=^  native_commands:)').Value.TrimEnd()
+    if (!$coachBlock) { throw 'Missing Grease-Monkey coach pilot settings.' }
+    $coachFeatures = "$newLine" + "features:$newLine" + $coachBlock
+    $null = Test-ChangedWorld $production ($prodText + $coachFeatures) $validateProd 'available only on Grease-Monkey'
+    Assert-Test 'Production cannot enable the two-stop coach pilot' $true
+    try {
+        [IO.File]::WriteAllText($testing, $testText + $coachFeatures)
+        Assert-Test 'Grease-Monkey exposes the active coach pilot' ((Get-EffectiveConfig $testing).features.coach_travel.enabled)
+        $disabled = $coachFeatures.Replace('enabled: true', 'enabled: false')
+        [IO.File]::WriteAllText($testing, $testText + $disabled)
+        Assert-Test 'Disabling the coach pilot removes it from effective features' (!(Get-EffectiveConfig $testing).features.coach_travel)
+    }
+    finally { [IO.File]::WriteAllText($testing, $testText) }
+    try {
+        [IO.File]::WriteAllText($testing, $testText + "${newLine}features: { native_commands: { enabled: true, observe_chat: true, commands: { gm_position: { cooldown_ms: 300 } } } }")
+        $effectiveNative = (Get-EffectiveConfig $testing).features.native_commands
+        Assert-Test 'Grease-Monkey exposes the effective native command policy' (
+            $effectiveNative.enabled -and $effectiveNative.observe_chat -and !$effectiveNative.gm_enabled -and
+            $effectiveNative.rules.gm_position.cooldown_milliseconds -eq 300
+        )
+    }
+    finally { [IO.File]::WriteAllText($testing, $testText) }
     $unknown = Test-ChangedWorld $testing ($testText + "${newLine}SECRET_KEY_SENTINEL: SECRET_VALUE_SENTINEL") $validateTest 'Unknown setting'
     Assert-Test 'Unknown key and value are redacted in diagnostics' ($unknown -cnotmatch 'SECRET_(KEY|VALUE)_SENTINEL')
     $null = Test-ChangedWorld $testingProfile ($profileText + "${newLine}profile: production") $validateTest 'Unknown setting'
@@ -177,7 +238,7 @@ try {
     Assert-Test 'Bad environment override rejected without echoing input' (!$badLevel.Contains('INVALID_LOG_LEVEL'))
     Remove-Item -LiteralPath "Env:$logVariable"
     $null = Invoke-World (@('--config', $testing)) 2 'exactly one inspection mode'
-    Assert-Test 'No runtime mode is available' $true
+    Assert-Test 'World configuration requires an explicit mode' $true
     $null = Invoke-World ($validateTest + @('--world-id', 'other')) 2 'Unrecognized command-line option'
     Assert-Test 'CLI cannot override world identity' $true
     Assert-Test 'Validation does not create the configured log directories' (!(Test-Path -LiteralPath (Join-Path $config 'logs')))
