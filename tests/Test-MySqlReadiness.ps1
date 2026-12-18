@@ -760,6 +760,17 @@ function Invoke-GmAuthorityRestartChecks {
     Assert-Check 'The old duty token is rejected and the approved GM can enter fresh duty' $true
     Assert-Check 'Wrong-world and unlinked accounts remain unable to enter duty' $true
     Stop-WithInput $restarted
+
+    # Trust an unrelated test certificate for the GM reader only. World readiness must stay independent.
+    Add-Content -LiteralPath $operator.Config -Value "`n  ca: 'operator-server.pem'"
+    $badTls = Start-World $fixture $fixture.Password -Options $options -ExtraEnvironment $operator.Environment
+    Assert-Check 'A mismatched GM reader CA leaves ordinary world readiness intact' (Wait-MySqlStatus $badTls $fixture 'ready')
+    $probeTls = Start-TestProcess $pythonPath @('-I', '-B', $probe, "$($operator.Port)", 'tls-failure')
+    $probeTls.Process.StandardInput.Close()
+    $result = Wait-TestProcess $probeTls
+    if ($result.Code -ne 0) { throw "GM TLS diagnostic failed: $($result.Error)" }
+    Assert-Check 'Both GM endpoints fail closed with a sanitized TLS diagnostic' $true
+    Stop-WithInput $badTls
     Stop-MySql $server
 }
 

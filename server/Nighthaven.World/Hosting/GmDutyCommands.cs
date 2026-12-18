@@ -22,10 +22,13 @@ internal sealed class GmDutyCommands(string worldId, GmCommandAudit audit, TimeP
         {
             var active = sessions.GetValueOrDefault(fingerprint);
             string? transition = null;
+            var tokenExpired = false;
             if (active is not null && (active.Version != authorizationVersion || IsExpired(active)))
             {
                 transition = authorizationVersion is null && authorityUnavailable ? "authority_unavailable" :
                     active.Version != authorizationVersion ? "authorization_changed" : "expired";
+                // A different tab or a stale token must not learn why another session ended.
+                tokenExpired = transition == "expired" && TokenMatches(token, active);
                 sessions.Remove(fingerprint);
                 active = null;
             }
@@ -93,7 +96,8 @@ internal sealed class GmDutyCommands(string worldId, GmCommandAudit audit, TimeP
                 var record = new GmAuditRecord(1, id, clock.GetUtcNow(), worldId, operatorId, fingerprint, command,
                     outcome, authorizationVersion, onDuty, change ?? transition);
                 return audit.TryAppend(record)
-                    ? new GmCommandResult(status, outcome, id, onDuty)
+                    ? new GmCommandResult(status, outcome, id, onDuty,
+                        SessionExpired: tokenExpired && command is "status" or "duty_off")
                     : new GmCommandResult(503, "audit_unavailable", id);
             }
         }
@@ -244,7 +248,7 @@ internal sealed class GmDutyCommands(string worldId, GmCommandAudit audit, TimeP
 }
 
 internal sealed record GmCommandResult(int Status, string Outcome, Guid RequestId, bool? OnDuty = null,
-    string? DutyToken = null, string? ApprovalReference = null, int? RemainingSeconds = null);
+    string? DutyToken = null, string? ApprovalReference = null, int? RemainingSeconds = null, bool SessionExpired = false);
 
 internal sealed record GmDutyPolicy(int DurationSeconds = 900, int InactivitySeconds = 900, int AbsoluteLifetimeSeconds = 900)
 {

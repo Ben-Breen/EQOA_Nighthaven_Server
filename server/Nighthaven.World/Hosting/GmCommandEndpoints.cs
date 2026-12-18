@@ -73,7 +73,7 @@ internal static class GmCommandEndpoints
                     return Results.BadRequest(new { error = "invalid_command_request" });
 
                 GmAuthorization? active = null;
-                var unavailable = false;
+                string? failure = null;
                 if (actor.AccountReference is { } accountId)
                 {
                     try
@@ -83,21 +83,23 @@ internal static class GmCommandEndpoints
                     catch (Exception error) when (error is MySqlException or InvalidOperationException or IOException
                         or TimeoutException or AuthenticationException)
                     {
-                        unavailable = true;
+                        failure = AuthorityFailure(error);
                     }
                 }
 
                 var version = active?.Capabilities.Contains("gm.duty", StringComparer.Ordinal) == true ? active.Version : (ulong?)null;
+                var reason = failure ?? (actor.AccountReference is null ? "account_not_associated" :
+                    active is null ? "no_active_world_grant" : version is null ? "missing_duty_capability" : null);
                 Func<bool>? proof = consumeDutyProof is null ? null : () => consumeDutyProof(context);
                 if (command.Reference is { } reference)
                 {
                     version = native!.MayApprove(active) ? version : null;
                     var approved = commands.ApproveNative(actor.Id, fingerprint,
-                        Convert.ToHexString(actor.AccountReference ?? []), reference, version, unavailable, proof);
-                    return Render(approved, actor.Id, worldId, version, commands.LifetimeSeconds);
+                        Convert.ToHexString(actor.AccountReference ?? []), reference, version, failure is not null, proof);
+                    return Render(approved, actor.Id, worldId, version, commands.LifetimeSeconds, reason);
                 }
-                var result = commands.Execute(actor.Id, fingerprint, command.Name, session, version, unavailable, proof);
-                return Render(result, actor.Id, worldId, version, commands.LifetimeSeconds);
+                var result = commands.Execute(actor.Id, fingerprint, command.Name, session, version, failure is not null, proof);
+                return Render(result, actor.Id, worldId, version, commands.LifetimeSeconds, reason);
             }
             finally
             {
@@ -107,18 +109,32 @@ internal static class GmCommandEndpoints
         });
     }
 
-    private static IResult Render(GmCommandResult result, string operatorId, string worldId, ulong? version, int lifetimeSeconds)
+    // Only return fixed categories to a pinned operator. Provider messages can contain connection details.
+    internal static string AuthorityFailure(Exception error)
     {
+        for (Exception? cause = error; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is AuthenticationException) return "authority_tls_failed";
+            if (cause is AccountDatabaseIdentityException) return "authority_identity_mismatch";
+        }
+        return "authority_unavailable";
+    }
+
+    private static IResult Render(GmCommandResult result, string operatorId, string worldId, ulong? version,
+        int lifetimeSeconds, string? authorityReason)
+    {
+        var reason = result.SessionExpired ? "duty_session_expired" :
+            result.Outcome is "authority_unavailable" or "denied" ? authorityReason : null;
         if (result.Status != 200)
         {
-            return Results.Json(new { error = result.Outcome, request_id = result.RequestId }, statusCode: result.Status);
+            return Results.Json(new { error = result.Outcome, reason, request_id = result.RequestId }, statusCode: result.Status);
         }
         return result.DutyToken is { } token
             ? Results.Json(new { operator_id = operatorId, world_id = worldId, authorization_version = version,
                 on_duty = result.OnDuty, request_id = result.RequestId, duty_token = token, expires_in_seconds = lifetimeSeconds,
                 remaining_seconds = result.RemainingSeconds })
             : Results.Json(new { operator_id = operatorId, world_id = worldId, authorization_version = version,
-                on_duty = result.OnDuty, request_id = result.RequestId, remaining_seconds = result.RemainingSeconds });
+                on_duty = result.OnDuty, request_id = result.RequestId, remaining_seconds = result.RemainingSeconds, reason });
     }
 
     private static bool IsSameOrigin(HttpRequest request, int port)

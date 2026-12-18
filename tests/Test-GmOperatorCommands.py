@@ -49,19 +49,39 @@ def restart_state():
     assert status == 200 and grant["world_id"] == world_id, "Expected a Grease-Monkey GM grant"
     assert grant["operator_id"] == "test_operator" and grant["role"] == "game_master"
     assert grant["authorization_version"] == 7 and {"gm.duty", "gm.display"} <= set(grant["capabilities"])
-    for name in ("other-world", "unlinked"):
-        assert request(name, "GET", "/internal/operator/gm/status")[0] == 403, "Out-of-scope GM grant"
-        assert command(name, "duty_on")[0] == 403, "Out-of-scope operator entered duty"
+    for name, reason in (("other-world", "no_active_world_grant"), ("unlinked", "account_not_associated")):
+        for code, denial in (request(name, "GET", "/internal/operator/gm/status"), command(name, "duty_on")):
+            assert code == 403 and denial["error"] == "denied" and denial["reason"] == reason
+            assert denial["request_id"] and set(denial) == {"error", "reason", "request_id"}
     return {"instance_id": diagnostics["instance_id"], "grant": grant}
 
 
 if mode == "revoked":
     assert command("approved", "duty_on")[0] == 403
+elif mode == "tls-failure":
+    for status, failure in (request("approved", "GET", "/internal/operator/gm/status"), command("approved", "status")):
+        assert status == 503 and failure["error"] == "authority_unavailable"
+        assert failure["reason"] == "authority_tls_failed" and failure["request_id"]
+        assert set(failure) == {"error", "reason", "request_id"}
 elif mode == "unavailable":
+    status, result = request("approved", "GET", "/internal/operator/gm/status")
+    assert status == 503 and result["error"] == "authority_unavailable" and result["request_id"]
     status, result = command("approved", "status")
-    assert status == 503 and result["error"] == "authority_unavailable"
+    assert status == 503 and result["error"] == "authority_unavailable" and result["request_id"]
 elif mode == "restart-before":
     snapshot = restart_state()
+    assert command("approved", "status", with_header=False)[0] == 400
+    assert command("approved", "status", body='{"command":"status","extra":true}')[0] == 400
+    assert command("approved", "unexpected")[0] == 400
+    # Throttle a separate fixture certificate without running any mutations.
+    for _ in range(21):
+        code, result = command("unlinked", "status")
+        if code == 429:
+            assert result == {"error": "command_rate_limited"}
+            break
+        assert code == 403
+    else:
+        raise AssertionError("GM command rate limit was not enforced")
     status, entered = command("approved", "duty_on")
     assert status == 200 and entered["on_duty"] is True, "Approved GM could not enter duty before restart"
     token = entered["duty_token"]
@@ -77,6 +97,7 @@ elif mode == "restart-after":
     assert after["grant"] == before["grant"], "The stored GM grant changed across the restart"
     status, duty = command("approved", "status", token=before["token"])
     assert status == 200 and duty["on_duty"] is False, "Pre-restart token kept active duty"
+    assert duty.get("reason") != "duty_session_expired", "A restart is not a timed expiry"
     status, rejected = command("approved", "duty_off", token=before["token"])
     assert status == 409 and rejected["error"] == "invalid_duty_session", "Pre-restart token was accepted"
     status, entered = command("approved", "duty_on")

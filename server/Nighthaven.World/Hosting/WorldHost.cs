@@ -322,13 +322,15 @@ internal static class WorldHost
                     context.Response.Headers.CacheControl = "no-store";
                     if (actor.AccountReference is not { } accountId)
                     {
-                        return Results.StatusCode(StatusCodes.Status403Forbidden);
+                        return Results.Json(new { error = "denied", reason = "account_not_associated",
+                            request_id = Guid.NewGuid() }, statusCode: StatusCodes.Status403Forbidden);
                     }
 
                     try
                     {
                         var current = await authority.ReadActiveAsync(accountId, settings.WorldId, context.RequestAborted);
-                        return current is null ? Results.StatusCode(StatusCodes.Status403Forbidden) : Results.Json(new
+                        return current is null ? Results.Json(new { error = "denied", reason = "no_active_world_grant",
+                            request_id = Guid.NewGuid() }, statusCode: StatusCodes.Status403Forbidden) : Results.Json(new
                         {
                             schema_version = 1, operator_id = actor.Id, world_id = settings.WorldId,
                             role = current.Role, authorization_version = current.Version, capabilities = current.Capabilities
@@ -336,7 +338,8 @@ internal static class WorldHost
                     }
                     catch (Exception error) when (error is MySqlException or InvalidOperationException or IOException or TimeoutException or AuthenticationException)
                     {
-                        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+                        return Results.Json(new { error = "authority_unavailable", reason = GmCommandEndpoints.AuthorityFailure(error),
+                            request_id = Guid.NewGuid() }, statusCode: StatusCodes.Status503ServiceUnavailable);
                     }
                 });
             }

@@ -122,9 +122,16 @@ if "native" in sys.argv:
     assert command("status")[1]["on_duty"] is False
     raise SystemExit(0)
 
-assert request("/internal/operator/console")[0] == 200
+status, page, headers = request("/internal/operator/console")
+assert status == 200 and b'id="terminal-input"' in page and b'id="security-key"' in page
+assert b'id="approve-native"' not in page
+assert "no-store" in headers["Cache-Control"] and headers["Cross-Origin-Resource-Policy"] == "same-origin"
+assert {"default-src 'none'", "script-src 'self'", "connect-src 'self'", "form-action 'none'",
+        "frame-ancestors 'none'"} <= set(headers["Content-Security-Policy"].split("; "))
 assert request("/internal/operator/console/style.css")[0] == 200
-assert request("/internal/operator/console/commands.js")[0] == 200
+status, script, headers = request("/internal/operator/console/commands.js")
+assert status == 200 and b"bindTerminal" in script and b"{{" not in script
+assert headers["X-Content-Type-Options"] == "nosniff" and "no-store" in headers["Cache-Control"]
 assert request(BASE)[0] == 200
 assert request(BASE + "/register/begin", "POST", origin="https://untrusted.invalid")[0] == 403
 options = begin("register")

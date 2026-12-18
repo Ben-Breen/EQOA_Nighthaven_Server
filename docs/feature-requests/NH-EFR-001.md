@@ -100,6 +100,14 @@ For an approved file-based client certificate, use `--client-pfx <path>`. The te
 
 Use disposable tests for invalid bodies, missing headers, cross-origin attempts, revocation, concurrency, and throttling. Leave live negative mutation testing and Nighthaven promotion for owner-approved sessions.
 
+## Related browser console
+
+[NH-GM-WEB-001 — Interactive Browser-Based Game Master Console](NH-GM-WEB-001.md)
+adds a typed terminal beside the world-hosted duty controls. It shares the existing
+Operator API, reports GM authority separately from world readiness, and keeps
+WebAuthn verification in the protected browser. Both requests remain open for
+owner acceptance and installed Grease-Monkey verification.
+
 ## Persistent requirements register
 
 The parent priority is P0. Individual rows distinguish implementation, operational integration, validation, and owner acceptance. **Pending** in the owner column is a status only the owner can change. Consider a fixture pass evidence for its validation row and a live Grease-Monkey run evidence for deployment.

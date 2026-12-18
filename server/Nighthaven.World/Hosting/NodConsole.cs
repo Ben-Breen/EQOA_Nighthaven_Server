@@ -18,10 +18,13 @@ internal static class NodConsole
         var page = hasGmAuthority
             ? Page.Replace("<!-- security-keys -->", enrollment, StringComparison.Ordinal)
                 .Replace("<!-- native-duty -->", nativeDutyEnabled ? NativeDutyPanel : "", StringComparison.Ordinal)
+                .Replace("<!-- terminal -->", NodBrowserTerminal.Markup, StringComparison.Ordinal)
             : StatusPage;
         MapAsset(Path, page, "text/html");
-        MapAsset(Path + "/style.css", Style, "text/css");
-        MapAsset(Path + "/commands.js", hasGmAuthority ? Script : StatusScript, "text/javascript");
+        MapAsset(Path + "/style.css", hasGmAuthority ? Style + "\n" + NodBrowserTerminal.Styles : Style, "text/css");
+        var script = string.Join("\n", "\"use strict\";", "(() => {", NodConsoleApi.Script,
+            hasGmAuthority ? NodBrowserTerminal.Script : "", hasGmAuthority ? Script : StatusScript, "})();");
+        MapAsset(Path + "/commands.js", script, "text/javascript");
 
         void MapAsset(string route, string content, string contentType)
         {
@@ -76,7 +79,6 @@ internal static class NodConsole
         """;
 
     private const string StatusScript = """
-        "use strict";
         const refresh = document.getElementById("refresh");
         const state = document.getElementById("state");
         const message = document.getElementById("message");
@@ -84,21 +86,18 @@ internal static class NodConsole
           if (refresh.disabled) return;
           refresh.disabled = true;
           try {
-            const response = await fetch("/internal/operator/status", {
-              cache: "no-store", credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(8000)
-            });
-            if (!response.ok) throw new Error("Status unavailable");
-            const status = await response.json();
+            const { data: status } = await request("world_status");
             document.getElementById("world").textContent = status.world_id;
             document.getElementById("operator").textContent = status.operator_id;
             const ready = status.status === "ready";
             state.textContent = ready ? "Ready" : "Not ready";
             state.dataset.status = ready ? "ready" : "not_ready";
             message.textContent = "Operator certificate accepted.";
-          } catch {
-            state.textContent = "Status unavailable";
+          } catch (error) {
+            const failure = error instanceof OperatorError ? error : new OperatorError("malformed");
+            state.textContent = failure.label;
             state.dataset.status = "unavailable";
-            message.textContent = "Check the server and operator certificate.";
+            message.textContent = failure.message;
           } finally { refresh.disabled = false; }
         }
         refresh.addEventListener("click", refreshStatus);
@@ -116,18 +115,24 @@ internal static class NodConsole
             <script src="/internal/operator/console/commands.js" defer></script>
           </head>
           <body>
-            <main>
+            <main class="console">
               <header>
-                <h1>NOD Command Console</h1>
+                <div><small>NIGHTHAVEN · NOD</small><h1>GM Command Console</h1></div>
+                <nav aria-label="Console sections">
+                  <a href="#duty">GM duty</a><a href="#terminal" id="terminal-link">Terminal</a><a href="#help" id="help-link">Help</a>
+                </nav>
               </header>
-              <section aria-labelledby="duty-title">
+              <section id="duty" aria-labelledby="duty-title">
                 <div class="section-title">
                   <h2 id="duty-title">GM duty</h2>
-                  <output id="state" class="state" data-status="starting">Checking access</output>
+                  <output id="state" class="state" aria-label="Browser duty" data-status="starting">Checking access</output>
                 </div>
                 <dl>
                   <div><dt>World</dt><dd id="world">—</dd></div>
                   <div><dt>Operator</dt><dd id="operator">—</dd></div>
+                  <div><dt>GM authorization</dt><dd id="authorization">Checking</dd></div>
+                  <div><dt>Duty remaining</dt><dd id="remaining">—</dd></div>
+                  <div class="wide"><dt>Connection and dependencies</dt><dd id="connection">Checking operator HTTPS…</dd></div>
                 </dl>
                 <div class="actions">
                   <!-- security-keys -->
@@ -137,15 +142,17 @@ internal static class NodConsole
                 </div>
                 <p id="message" role="status"></p>
                 <!-- native-duty -->
-                <details>
+                <details id="help">
                   <summary>Command help</summary>
                   <ul>
                     <li><strong>Enter duty</strong> opens a temporary duty session for this tab. Verify your security key first if requested.</li>
                     <li><strong>Leave duty</strong> ends this tab’s session. Use it before closing the tab.</li>
                     <li><strong>Refresh status</strong> checks your current authorization and duty session.</li>
+                    <li><strong>Terminal</strong> accepts <code>help</code> and <code>gm status</code>. Verify the world before confirming changes.</li>
                   </ul>
                 </details>
               </section>
+              <!-- terminal -->
             </main>
           </body>
         </html>
@@ -203,34 +210,30 @@ internal static class NodConsole
         """;
 
     private static readonly string Script = FormattableString.Invariant($$"""
-        "use strict";
-
-        const enter = document.getElementById("enter");
-        const leave = document.getElementById("leave");
-        const refresh = document.getElementById("refresh");
-        const state = document.getElementById("state");
-        const world = document.getElementById("world");
-        const operator = document.getElementById("operator");
-        const message = document.getElementById("message");
-        const approval = document.getElementById("approve-native");
-        const reference = document.getElementById("duty-reference");
-
+        const byId = id => document.getElementById(id);
+        const enter = byId("enter");
+        const leave = byId("leave");
+        const refresh = byId("refresh");
+        const approval = byId("approve-native");
+        const reference = byId("duty-reference");
+        const state = byId("state");
+        const message = byId("message");
+        const authorization = byId("authorization");
+        const connection = byId("connection");
+        const remaining = byId("remaining");
+        const maximum = {{OperatorDutyLimits.MaximumLifetimeSeconds}};
         let active = false;
         let permitted = false;
         let token = null;
-        let expiry = null;
+        let deadline = 0;
+        let timer;
+        let pageVersion = 0;
 
         function updateControls() {
           enter.disabled = active || !permitted || token !== null;
           leave.disabled = active || token === null;
-          refresh.disabled = active;
+          refresh.disabled = byId("terminal-run").disabled = active;
           if (approval) approval.disabled = active || !permitted;
-        }
-
-        function forgetSession() {
-          token = null;
-          clearTimeout(expiry);
-          expiry = null;
         }
 
         function showState(label, status) {
@@ -238,103 +241,152 @@ internal static class NodConsole
           state.dataset.status = status;
         }
 
-        function showDuty(onDuty) {
-          showState(onDuty ? "On duty" : "Off duty", onDuty ? "ready" : "stopped");
+        function report(text, kind = "result") {
+          message.textContent = text;
+          message.dataset.kind = kind;
+          return { text, kind };
         }
 
-        async function execute(command, nativeReference = null) {
-          if (active || (command === "duty_off" && token === null)) return;
-          active = true;
-          updateControls();
-          message.textContent = "Contacting world…";
-          try {
-            const headers = { "Content-Type": "application/json", "X-Nighthaven-Operator-Action": "gm-command" };
-            if (token !== null) headers["X-Nighthaven-Gm-Session"] = token;
-            const response = await fetch("/internal/operator/gm/commands", {
-              method: "POST", headers, body: JSON.stringify(nativeReference === null ? { command } :
-                { command, reference: nativeReference }), cache: "no-store",
-              credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(8000)
-            });
+        function forgetSession() {
+          token = null;
+          clearInterval(timer);
+          remaining.textContent = "—";
+        }
 
-            if (nativeReference !== null) {
-              const result = await response.json();
-              if (response.ok && result.on_duty === true) {
-                reference.value = "";
-                message.textContent = "In-game duty approved. Return to the game and check /gm status.";
-              } else if (result.error === "passkey_required") {
-                message.textContent = "Choose Verify security key, then try approving in-game duty again.";
-              } else {
-                message.textContent = "In-game duty approval failed. Check the reference and your authorization.";
-              }
-              return;
-            }
+        function countdown() {
+          if (!token) return;
+          const seconds = Math.ceil((deadline - Date.now()) / 1000);
+          if (seconds <= 0) {
+            // An in-flight status request can refresh the server's inactivity window.
+            if (active) return;
+            forgetSession();
+            showState("Duty session expired", "not_ready");
+            report("Duty session expired. Enter duty again to continue.", "error");
+            updateControls();
+            return;
+          }
+          remaining.textContent = Math.floor(seconds / 60) + "m " + String(seconds % 60).padStart(2, "0") + "s";
+        }
 
-            if (!response.ok) {
-              permitted = false;
-              showState("Status unavailable", "unavailable");
-              switch (response.status) {
-                case 401:
-                case 403: {
-                  forgetSession();
-                  const problem = await response.json().catch(() => null);
-                  if (problem?.error === "passkey_required" && document.getElementById("security-key")) {
-                    permitted = true;
-                    showState("Security key required", "not_ready");
-                    message.textContent = "Choose Verify security key, then try Enter duty again.";
-                    break;
-                  }
-                  showState("Access denied", "unavailable");
-                  message.textContent = "GM duty is unavailable for this operator on this world.";
-                  break;
-                }
-                case 409: {
-                  const problem = await response.json().catch(() => null);
-                  if (problem?.error === "invalid_duty_session") {
-                    forgetSession();
-                    message.textContent = "The duty session is no longer valid. Refresh status to continue.";
-                  } else {
-                    showState("Command in progress", "starting");
-                    message.textContent = "Another command is in progress. Try again when it finishes.";
-                  }
-                  break;
-                }
-                default:
-                  message.textContent = "The world could not complete the command. Refresh status to retry.";
-              }
-              return;
-            }
+        function showWorld(data) {
+          byId("world").textContent = identity.world;
+          byId("operator").textContent = identity.operator;
+          const states = ["HTTPS connected", data.status === "ready" ? "World ready" : "World not ready"];
+          const dependencies = { mysql: "MySQL", directory: "Directory", updater: "Updater",
+            authentication: "Authentication", discovery: "Discovery" };
+          for (const [key, name] of Object.entries(dependencies)) {
+            const value = data[key + "_status"];
+            if (value != null) states.push(name + " " + (["ready", "registered", "pending"].includes(value) ? value : "unavailable"));
+          }
+          connection.textContent = states.join(" · ");
+          return identity.world + " · " + connection.textContent;
+        }
 
-            const data = await response.json();
-            if (typeof data.on_duty !== "boolean" || typeof data.world_id !== "string" ||
-                typeof data.operator_id !== "string") throw new Error("Invalid response");
-
-            if (command === "duty_on") {
-              if (!data.on_duty || typeof data.duty_token !== "string" || !/^[0-9A-F]{64}$/.test(data.duty_token) ||
-                  !Number.isInteger(data.expires_in_seconds) || data.expires_in_seconds < 1 ||
-                  data.expires_in_seconds > {{OperatorDutyLimits.MaximumLifetimeSeconds}}) throw new Error("Invalid duty session");
-              forgetSession();
-              token = data.duty_token;
-              expiry = setTimeout(() => {
-                forgetSession();
-                showDuty(false);
-                message.textContent = "The duty session expired.";
-                updateControls();
-              }, data.expires_in_seconds * 1000);
-            }
-
-            if (!data.on_duty) forgetSession();
-            world.textContent = data.world_id;
-            operator.textContent = data.operator_id;
-            permitted = true;
-            showDuty(data.on_duty && token !== null);
-            message.textContent = command === "duty_on" ? "Duty started for this tab." :
-              command === "duty_off" ? "Duty ended." : "Status refreshed.";
-          } catch {
+        function failed(error, command) {
+          const failure = error instanceof OperatorError ? error : new OperatorError("malformed");
+          const kind = failure.kind;
+          const invalid = ["invalid_duty_session", "duty_session_expired"].includes(kind);
+          const denied = ["denied", "no_active_world_grant", "account_not_associated", "missing_duty_capability"].includes(kind);
+          const unavailable = kind.startsWith("authority_");
+          if (["network", "timeout", "unexpected_world"].includes(kind) || command === "world_status" || !identity)
+            connection.textContent = failure.label;
+          if (invalid || denied || unavailable || kind === "unexpected_world") forgetSession();
+          if (denied || unavailable || kind === "unexpected_world") {
             permitted = false;
-            showState("Status unavailable", "unavailable");
-            message.textContent = "The world could not be reached or returned an unexpected response.";
+            authorization.textContent = failure.label;
+          } else if (kind === "passkey_required" && byId("security-key")) {
+            if (command === "duty_on") showState(failure.label, "not_ready");
+            return report(failure.message, "error");
+          } else if (command === "approve_native_duty" || (kind === "command_rate_limited" && permitted)) {
+            return report(failure.message, "error");
+          } else if (!invalid && (kind !== "command_in_progress" || !permitted)) {
+            permitted = false;
+            authorization.textContent = "Unverified";
+          }
+          showState(failure.label, kind === "command_in_progress" ? "starting" : "unavailable");
+          return report(failure.message, "error");
+        }
+
+        async function execute(command, code = null, typed = false) {
+          if (active) return { text: "Wait for the previous command to finish.", kind: "error" };
+          countdown();
+          const changes = {
+            duty_on: "Enter browser duty", duty_off: "Leave browser duty",
+            approve_native_duty: "Approve in-game duty"
+          };
+          if (command === "approve_native_duty" && (!approval || !/^[0-9A-F]{8}$/.test(code)))
+            return report("Enter the eight-character reference shown in game.", "error");
+          if (command === "duty_off" && !token)
+            return report("No duty session in this tab. Refresh status or enter duty.", "error");
+          if (command === "duty_on" && token)
+            return report("This tab already holds a duty session. Refresh status or leave duty.", "error");
+          if ((command === "duty_on" || command === "approve_native_duty") && !permitted)
+            return report("Refresh status to verify GM duty access first.", "error");
+          if (typed && changes[command] && !window.confirm(changes[command] + " on " + identity.world + "?"))
+            return report("Command cancelled.");
+
+          active = true;
+          const version = pageVersion;
+          const stale = { text: "Page session ended. Refresh status.", kind: "error" };
+          updateControls();
+          report("Contacting world…");
+          let operation = command;
+          try {
+            if (command === "world_status" || command === "status" || !identity) {
+              operation = "world_status";
+              const world = await request("world_status");
+              if (pageVersion !== version) return stale;
+              const summary = showWorld(world.data);
+              if (command === "world_status") return report(summary + world.detail);
+            }
+
+            operation = command;
+            const { data, detail, invalid } = await request(command, token, code);
+            if (pageVersion !== version) return stale;
+            if (command === "authorization") {
+              authorization.textContent = "Verified · gm.duty";
+              if (!permitted) showState("Refresh duty status", "not_ready");
+              return report("GM authorization verified for " + identity.world + " · gm.duty." + detail);
+            }
+            if (command === "approve_native_duty") {
+              reference.value = "";
+              return report("In-game duty approved. Return to the game and check /gm status." + detail);
+            }
+
+            if (data.on_duty) {
+              const lifetime = data.expires_in_seconds;
+              const validSeconds = n => Number.isInteger(n) && n > 0 && n <= maximum;
+              if (command === "duty_on" && (typeof data.duty_token !== "string" ||
+                  !/^[0-9A-F]{64}$/.test(data.duty_token) || !validSeconds(lifetime))) throw invalid();
+              const seconds = data.remaining_seconds ?? lifetime;
+              if (!validSeconds(seconds) || (command === "duty_on" && seconds > lifetime)) throw invalid();
+              if (command === "duty_on") token = data.duty_token;
+              deadline = Date.now() + seconds * 1000;
+              clearInterval(timer);
+              timer = setInterval(countdown, 1000);
+              countdown();
+            }
+            permitted = true;
+            authorization.textContent = "Verified · gm.duty";
+            if (!data.on_duty) {
+              const lost = command === "status" && token !== null;
+              forgetSession();
+              if (lost) {
+                const kind = data.reason === "duty_session_expired" ? "duty_session_expired" : "invalid_duty_session";
+                const [label, action] = problems[kind];
+                showState(label, "not_ready");
+                return report(label + ". " + action + detail, "error");
+              }
+            }
+            showState(token ? "On duty" : "Off duty", token ? "ready" : "stopped");
+            const summary = command === "duty_on" ? "Duty started for this tab." :
+              command === "duty_off" ? "Duty ended." : "GM verified · " + state.textContent + ".";
+            return report(summary + (token ? " Remaining " + remaining.textContent + "." : "") + detail);
+          } catch (error) {
+            return pageVersion === version ? failed(error, operation) : stale;
           } finally {
             active = false;
+            countdown();
             updateControls();
           }
         }
@@ -342,10 +394,20 @@ internal static class NodConsole
         enter.addEventListener("click", () => execute("duty_on"));
         leave.addEventListener("click", () => execute("duty_off"));
         refresh.addEventListener("click", () => execute("status"));
-        if (approval && reference) approval.addEventListener("click", () => {
-          const code = reference.value.trim().toUpperCase();
-          if (/^[0-9A-F]{8}$/.test(code)) execute("approve_native_duty", code);
-          else message.textContent = "Enter the eight-character reference shown in game.";
+        if (approval) approval.addEventListener("click", () =>
+          execute("approve_native_duty", reference.value.trim().toUpperCase()));
+        bindTerminal(execute, !!approval);
+        document.addEventListener("visibilitychange", countdown);
+        window.addEventListener("pagehide", () => {
+          pageVersion++;
+          forgetSession();
+          permitted = false;
+          authorization.textContent = "Unverified";
+          if (reference) reference.value = "";
+          byId("terminal-input").value = "";
+          updateControls();
+          showState("Refresh status", "not_ready");
+          report("Page session ended. Refresh status.");
         });
         execute("status");
         """);

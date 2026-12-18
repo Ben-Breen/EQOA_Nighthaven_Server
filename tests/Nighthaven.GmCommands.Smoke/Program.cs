@@ -31,7 +31,14 @@ Check("duty exit uses the matching token without a passkey requirement",
 
 var timed = commands.Execute(Actor, finger, "duty_on", null, 2);
 clock.Advance(TimeSpan.FromSeconds(GmDutyCommands.DutyLifetimeSeconds));
-Check("duty expires at the time limit", commands.Execute(Actor, finger, "status", timed.DutyToken, 2) is { Status: 200, OnDuty: false });
+Check("duty expires at the time limit", commands.Execute(Actor, finger, "status", timed.DutyToken, 2) is
+    { Status: 200, OnDuty: false, SessionExpired: true });
+Check("an invalidated token is distinct from a just-expired session",
+    commands.Execute(Actor, finger, "status", timed.DutyToken, 2) is { OnDuty: false, SessionExpired: false });
+commands.Execute(Actor, finger, "duty_on", null, 2);
+clock.Advance(TimeSpan.FromSeconds(GmDutyCommands.DutyLifetimeSeconds));
+Check("a stale tab cannot discover another token's expiry",
+    commands.Execute(Actor, finger, "status", timed.DutyToken, 2) is { OnDuty: false, SessionExpired: false });
 var revoked = commands.Execute(Actor, finger, "duty_on", null, 2);
 Check("a newer authority version invalidates cached duty", commands.Execute(Actor, finger, "status", revoked.DutyToken, 3) is { Status: 200, OnDuty: false });
 var disconnected = commands.Execute(Actor, finger, "duty_on", null, 3);
@@ -44,7 +51,7 @@ var shortDuty = new GmDutyCommands("grease_monkey", new GmCommandAudit(fixture.D
 var idle = shortDuty.Execute(Actor, finger, "duty_on", null, 2);
 shortClock.Advance(TimeSpan.FromSeconds(5));
 Check("configured inactivity expires an untouched duty session", shortDuty.LifetimeSeconds == 12 &&
-    shortDuty.Execute(Actor, finger, "status", idle.DutyToken, 2).OnDuty == false);
+    shortDuty.Execute(Actor, finger, "status", idle.DutyToken, 2) is { OnDuty: false, SessionExpired: true });
 var busy = shortDuty.Execute(Actor, finger, "duty_on", null, 2);
 for (var index = 0; index < 2; index++)
 {
