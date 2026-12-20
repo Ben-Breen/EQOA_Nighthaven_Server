@@ -86,7 +86,7 @@ A pre-provisioned character may diagnose loading/display/selection separately, b
 - Add combat/abilities with server-authoritative domain tests; then chat, groups, quests and administrative tooling.
 - **HP and Power regeneration** stays open for gameplay testing once the server and combat systems are running. Verify resource recovery and HUD updates there. The W14 idle-liveness test used fixed stats and did not exercise regeneration. [W14 evidence](evidence/interpretations/e09-w14-idle-heartbeat-20261123.md)
 - Track [NH-GAME-MENTOR-001 — Mentorship, Mentee Progression, Cooperative Quests, and Fellowship Rewards](feature-requests/NH-GAME-MENTOR-001.md) as a planned gameplay subsystem. Start with registration and partnerships once the server, identity, configuration, and persistence foundations exist. The Fellowship Steward, cooperative quests, reward delivery, and equipment effects follow as their dependencies are verified.
-- Track the [14 owner-approved gameplay expansions](feature-requests/NH-GAME-WORLD-EXPANSION-BACKLOG.md) as planned work. The register includes NH-GAME-MENTOR-001 and the independent level cap and Grand Master Class proposals. Existing priorities and Alpha gates remain unchanged.
+- Track the [15 owner-approved gameplay features](feature-requests/NH-GAME-WORLD-EXPANSION-BACKLOG.md) as planned work. Track [NH-CM-001 — Class Mastery (CM)](feature-requests/NH-GAME-WORLD-EXPANSION-BACKLOG.md#core-frontiers-progression) as core Frontiers gameplay, independently of the level cap and Grand Master Class expansions. Existing priorities and Alpha gates remain unchanged.
 - Maintain per-feature protocol coverage and migration/data provenance.
 
 ## Observability & Operations

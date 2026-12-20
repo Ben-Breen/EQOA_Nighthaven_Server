@@ -1,6 +1,6 @@
 # Nighthaven gameplay expansion backlog
 
-This register tracks 14 owner-approved features for [incremental gameplay development](../roadmap.md#5-incremental-gameplay-domains). Approval covers planning. The order follows the owner's list and leaves implementation priorities, Alpha gates and release timing unchanged. Descriptions are preliminary. Existing specifications govern their respective domains.
+This register tracks 15 owner-approved features (14 expansions and one core system) for [incremental gameplay development](../roadmap.md#5-incremental-gameplay-domains). Approval covers planning. Grouping the features by purpose leaves implementation priorities, Alpha gates and release timing unchanged. Descriptions are preliminary. Existing specifications govern their respective domains.
 
 ## Shared requirements
 
@@ -109,9 +109,20 @@ This register tracks 14 owner-approved features for [incremental gameplay develo
 - **Dependencies** Group and guild membership history, contribution records, objective tracking and auditable claims. Reuse [NH-COMMUNITY-001](NH-COMMUNITY-001.md) safeguards where mentorship overlaps.
 - **Open decisions** What distinguishes world and guild credit? How do membership changes, late arrivals and repeated contributions affect recognition?
 
+## Core Frontiers progression
+
+### NH-CM-001 — Class Mastery (CM)
+
+- **Status** Owner-approved planned work. This is the existing P1 core gameplay request. Ordinary stat training and GM level grants do not satisfy it.
+- **Description** Support the original Class Mastery system on its own. Track earned, available and spent CM points, enforce prerequisites and purchase costs, and persist each character's unlocked mastery choices and effects.
+- **Purpose** Let players specialize within their class under the original level cap, even when Level Cap Expansion and Grand Master Classes are both disabled.
+- **Dependencies** [NH-E09-PROGRESSION](../task-completion-checklist.md#experimental-milestones-and-scoped-acceptance), [NH-IMPL-003](../task-completion-checklist.md#independent-implementation), authoritative reward accounting, character stats, abilities and [original-client progression evidence](../open-questions.md#post-world-progression-evidence).
+- **Open decisions** What unlocks CM, how is XP allocated or converted, and what prerequisites, costs, ranks and effects can be verified for each class? Which choices can Path Rehabilitation change, and how should previously spent points be handled?
+- **First acceptance check** Document one verified original-client unlock, prerequisite, award source and cost before designing the ledger. In Grease-Monkey with both expansions off, earn points, purchase an eligible mastery and confirm its effect and displayed balance. Verify a concurrent retry charges once, reject unearned or excessive spending, and confirm the balance and effect survive relog and restart without changing ordinary training points.
+
 ## Progression extensions
 
-Both proposals build on **NH-E09-PROGRESSION** in the [development checklist](../task-completion-checklist.md#experimental-milestones-and-scoped-acceptance), the [progression evidence plan](../open-questions.md#post-world-progression-evidence) and **NH-IMPL-003** [character persistence](../task-completion-checklist.md#independent-implementation). Reconcile earned XP, level changes and Class Mastery (CM) earning and spending with the existing gameplay requirements for CM (NH-CM-001), spells (NH-SPELL-001) and items (NH-ITEM-001). Keep ordinary training separate from CM. Path Rehabilitation rules remain open.
+Both proposals build on **NH-E09-PROGRESSION** in the [development checklist](../task-completion-checklist.md#experimental-milestones-and-scoped-acceptance), the [progression evidence plan](../open-questions.md#post-world-progression-evidence) and **NH-IMPL-003** [character persistence](../task-completion-checklist.md#independent-implementation). Reconcile earned XP, level changes and Class Mastery (CM) earning and spending with the existing gameplay requirements for [core Class Mastery](#core-frontiers-progression), spells (NH-SPELL-001) and items (NH-ITEM-001). Keep ordinary training separate from CM. Path Rehabilitation rules remain open.
 
 Give LCE and GMC separate per-world YAML controls. Validate both disabled, each alone and both together in Grease-Monkey. Test existing characters, concurrent updates, relog, restart and rollback in each applicable configuration. Disabling one feature must preserve earned state and avoid silently activating the other. Review each independently for promotion under NH-FEATURE-001.
 
@@ -133,4 +144,4 @@ Give LCE and GMC separate per-world YAML controls. Validate both disabled, each 
 
 ## Documentation acceptance
 
-Count 14 unique feature identifiers and exact owner titles, including one reference to the existing mentorship request. Verify each entry records planned status, purpose, preliminary scope, dependencies, related requests where applicable and open decisions. Check the roadmap and checklist links and preserve existing priorities. Implementation and promotion require separate evidence.
+Count 15 unique feature identifiers covering NH-CM-001 and all 14 original expansion titles, including one reference to the existing mentorship request. Verify each entry records planned status, purpose, preliminary scope, dependencies, related requests where applicable and open decisions. Check the roadmap and checklist links and preserve existing priorities. Implementation and promotion require separate evidence.
