@@ -92,6 +92,10 @@ The [RRTS session scenarios](../tools/Nighthaven.Guts/README.md#rrts-scenarios) 
 - [ ] **NH-IMPL-002 — Implement capture-backed codecs, bounded parsing and replay tests.** **PARTIALLY VALIDATED.** Managed UDP discovery, roster, entry and chat codecs have synthetic regression coverage. See E06 and E07 for remaining framing and sequencing evidence gaps.
 - [ ] **NH-IMPL-003 — Implement private relational persistence and validated character/session vertical slice.** **PARTIAL.** The MySQL bootstrap creates initial production world metadata and empty character identity storage. The development probe verifies the configured database, effective runtime user, world ID and schema version. The Grease-Monkey vertical slice includes shared accounts, roster mutations and saved logout positions. E11 records bounded live recovery. Production gameplay acceptance remains open. [Production bootstrap](../deployment/mysql/README.md)
 
+## Planned gameplay expansions
+
+- [ ] Review the [14 owner-approved gameplay expansions](feature-requests/NH-GAME-WORLD-EXPANSION-BACKLOG.md) individually as dependencies become available. Retain NH-GAME-MENTOR-001 as the mentorship specification. Check NH-E09-PROGRESSION and NH-IMPL-003 before qualifying either NH-GAME-LCE-001 or NH-GAME-GMC-001. Require separate Grease-Monkey evidence and NH-FEATURE-001 approval for each promotion. This register adds no Alpha gate.
+
 ## Daily review procedure
 
 1. Read `main` HEAD and any new commits/issues/PRs in `Ben-Breen/EQOA_Nighthaven_Server`. Inspect this checklist, `docs/roadmap.md`, `docs/protocol-evidence-plan.md`, and any new evidence manifests.
